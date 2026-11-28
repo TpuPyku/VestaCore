@@ -3,8 +3,10 @@
 // music and internet radio, VestaAuto's Android Auto). 10 peaking filters (RBJ biquads, Q 1.41 - an octave each) at
 // 31 Hz ... 16 kHz, each -12..+12 dB; integer only when filtering (coefficients Q28, samples Q8, 64-bit sums - SMULL
 // on the unit's ARM); the boosts' headroom taken off the input so nothing clips; all bands at 0 - the sound untouched.
-// Interleaved 16-bit PCM, 1 or 2 channels. The gains may change while another thread filters (EqChange swaps a whole
-// set of coefficients at once).
+// Interleaved 16-bit PCM, 1 or 2 channels. The gains may change while another thread filters: EqChange writes `next`
+// (seq odd while it does), EqRun takes a copy of it only when no write went on during the copy - never a torn set,
+// never waiting (two sets swapped by an index tore it: two changes during one run rewrote the set in use - a drag of
+// a slider, sheet 45 p. 11).
 #ifndef VESTA_EQ_H
 #define VESTA_EQ_H
 
@@ -20,8 +22,10 @@ struct EqBank {
     bool   flat;
 };
 struct Eq {
-    EqBank         set[2];
-    volatile long cur;        // the set in use
+    EqBank         next;       // the gains last set (the writer's)
+    volatile long  seq;        // its writes: odd - one going on
+    EqBank         run;        // the filtering thread's own copy
+    long           runSeq;     // the seq it was copied at
     int           rate, chans;
     int           x1[EQ_BANDS][2], x2[EQ_BANDS][2], y1[EQ_BANDS][2], y2[EQ_BANDS][2];   // per band, per channel (Q8)
     int           err[EQ_BANDS][2];   // the rounding's remainder (Q28)

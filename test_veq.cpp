@@ -109,7 +109,7 @@ static void TestSafe()
     Check(Level(1) == 0, "the right channel silent stays silent");
     Eq z;
     EqInit(&z, g, 22050, 1);
-    Check(z.set[z.cur].n == 9, "22050 Hz: 16 kHz above its limit - left out");
+    Check(z.run.n == 9, "22050 Hz: 16 kHz above its limit - left out");
     short imp[4000] = { 0 };
     imp[0] = 30000;
     EqRun(&z, imp, 4000);
@@ -121,6 +121,41 @@ static void TestSafe()
     memcpy(copy, s_pcm, sizeof(copy));
     EqRun(&e, s_pcm, kN);
     Check(!memcmp(copy, s_pcm, sizeof(copy)), "changed to flat while running: untouched again");
+}
+
+static void TestTwoChanges()   // two changes before the next run (a slider dragged): the last one filters
+{
+    int flat[EQ_BANDS] = { 0 }, boost[EQ_BANDS], mid[EQ_BANDS];
+    for (int i = 0; i < EQ_BANDS; i++) {
+        boost[i] = 120;
+        mid[i] = i % 2 ? -60 : 45;
+    }
+    static Eq e, f;
+    EqInit(&e, flat, kRate, 2);
+    EqChange(&e, boost);
+    EqChange(&e, mid);
+    EqInit(&f, mid, kRate, 2);
+    static short a[kN * 2];
+    Sine(1000, 8000);
+    memcpy(a, s_pcm, sizeof(a));
+    EqRun(&e, a, kN);
+    EqRun(&f, s_pcm, kN);
+    Check(!memcmp(a, s_pcm, sizeof(a)), "two changes, then a run: as set with the last one");
+    EqChange(&e, flat);
+    Sine(1000, 8000);
+    memcpy(a, s_pcm, sizeof(a));
+    EqRun(&e, a, kN);
+    Check(!memcmp(a, s_pcm, sizeof(a)), "then flat: untouched");
+    EqInit(&f, boost, kRate, 2);
+    e.seq++;            // another thread inside EqChange: its set half written
+    e.next = f.run;
+    Sine(1000, 8000);
+    memcpy(a, s_pcm, sizeof(a));
+    EqRun(&e, a, kN);
+    Check(!memcmp(a, s_pcm, sizeof(a)), "a change being written: the run keeps the set it has (flat)");
+    e.seq++;            // written
+    EqRun(&e, a, kN);
+    Check(memcmp(a, s_pcm, sizeof(a)) != 0, "written: the next run takes it");
 }
 
 static void TestText()
@@ -139,6 +174,7 @@ int main()
     TestFlat();
     TestBands();
     TestSafe();
+    TestTwoChanges();
     TestText();
     printf("test_veq: %d checks, %d failed\n", s_checks, s_failed);
     return s_failed;

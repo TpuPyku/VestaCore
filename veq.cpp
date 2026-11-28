@@ -50,14 +50,28 @@ void EqInit(Eq* e, const int* gains, int rate, int chans)
     memset(e, 0, sizeof(*e));
     e->rate = rate;
     e->chans = Clamp(chans, 1, 2);
-    Make(&e->set[0], gains, rate);
+    Make(&e->run, gains, rate);
+    e->next = e->run;
 }
 
 void EqChange(Eq* e, const int* gains)
 {
-    long next = !e->cur;
-    Make(&e->set[next], gains, e->rate);
-    InterlockedExchange((LONG*)&e->cur, next);
+    InterlockedIncrement((LONG*)&e->seq);   // odd: writing
+    Make(&e->next, gains, e->rate);
+    InterlockedIncrement((LONG*)&e->seq);
+}
+
+// The filtering thread: the gains set last, if a whole set of them can be had now (else the copy it has)
+static void Take(Eq* e)
+{
+    long s = e->seq;
+    if (s == e->runSeq || (s & 1))
+        return;
+    EqBank c = e->next;
+    if (InterlockedCompareExchange((LONG*)&e->seq, s, s) != s)
+        return;   // (written meanwhile: the next run takes it)
+    e->run = c;
+    e->runSeq = s;
 }
 
 // One band, one channel, one sample (Q8 in and out). The rounding's remainder fed into the next sum (err): without it
@@ -77,7 +91,8 @@ static int Band(const EqCoef& c, int x, int* x1, int* x2, int* y1, int* y2, int*
 
 void EqRun(Eq* e, short* pcm, int frames)
 {
-    const EqBank& s = e->set[e->cur];
+    Take(e);
+    const EqBank& s = e->run;
     if (s.flat)
         return;
     for (int f = 0; f < frames; f++) {
