@@ -16,7 +16,14 @@ struct VTheme {
 void VThemeDefaults(VTheme* t);   // VestaHome's built-in colours (Марс)
 // A skin file's text (UTF-8, its BOM allowed): its [colors] lines over t. user: user_skin.ini (its accent noted).
 void VThemeColors(VTheme* t, const char* text, bool user);
-// The accent of a Lada paint code (VestaHome's "Тема"): false - not one of them (t not changed).
+// The accents (VestaHome's "Тема", the user 2026-10-23): Lada Vesta's paints that show on the dark grey, the one table
+// of every program (VestaHome's picker, its stub's splash, OSMapsCE); [0] Марс - the skin's own.
+enum { VTHEME_ACCENTS = 7 };
+struct VAccent { int code; const wchar_t* name; COLORREF c; };
+extern const VAccent kVAccents[VTHEME_ACCENTS];
+int      VThemeAccentIndex(int code);   // its place in kVAccents; an unknown code - 0 (Марс)
+COLORREF VThemeAccentColor(int code);   // its colour; an unknown code - Марс
+// The accent of a Lada paint code: false - not one of them (t not changed).
 bool VThemeAccent(VTheme* t, int code);
 int  VThemeAccentCode(const char* ini);   // VestaHome.ini's screen.accent (its text); 0 - not there
 // All of it from VestaHome's folder vh (ending in '\'; "" - the built-in colours only) and the user's skin folders

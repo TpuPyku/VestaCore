@@ -66,6 +66,15 @@ static void TestAccent()
     Check(VThemeAccentCode("screen.accent=619\n") == 619, "accent code: the first line");
     Check(VThemeAccentCode("x.screen.accent=619\n") == 0, "accent code: the key's own line only");
     Check(VThemeAccentCode("a=1\n") == 0, "accent code: none");
+    Check(VTHEME_ACCENTS == 7 && kVAccents[0].code == 130 && !wcscmp(kVAccents[0].name, L"Марс") &&
+          kVAccents[0].c == RGB(0xff, 0x6b, 0x1a), "the table: Марс first (the skin's own)");
+    Check(!wcscmp(kVAccents[4].name, L"Дайвинг") && kVAccents[4].code == 476 && kVAccents[6].code == 691,
+          "the table: the paints in VestaHome's order, their names");
+    Check(VThemeAccentColor(372) == RGB(0x72, 0xc0, 0x59), "accent colour: Криптон");
+    Check(VThemeAccentColor(999) == RGB(0xff, 0x6b, 0x1a) && VThemeAccentColor(0) == RGB(0xff, 0x6b, 0x1a),
+          "accent colour: unknown or none - Марс");
+    Check(VThemeAccentIndex(691) == 6 && VThemeAccentIndex(130) == 0 && VThemeAccentIndex(5) == 0,
+          "accent index: its place, unknown - 0 (Марс)");
 }
 
 static void Write(const char* path, const char* text)

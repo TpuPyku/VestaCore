@@ -111,20 +111,41 @@ void VThemeColors(VTheme* t, const char* text, bool user)
     }
 }
 
-struct Paint { int code; COLORREF c; };
-static const Paint kPaints[] = {   // (VestaHome's kAccents, vh_settings.inc: 130 Марс - the skin's own)
-    { 130, RGB(0xff, 0x6b, 0x1a) }, { 195, RGB(0xdc, 0x3c, 0x3c) }, { 247, RGB(0xc3, 0xb8, 0x9c) },
-    { 372, RGB(0x72, 0xc0, 0x59) }, { 476, RGB(0x4f, 0x7a, 0xca) }, { 619, RGB(0xab, 0xba, 0xd8) },
-    { 691, RGB(0xee, 0xee, 0xee) } };
+// The paint (kraska-auto.ru/tsveta-lada-vesta, its table's swatch colour) with its hue kept and its lightness raised
+// to 55 % when darker (Сердолик #811717, Криптон #172911, Дайвинг #325AA5 would not show on the grey); the light ones
+// as they are (Карфаген, Булат, Платина). Марс (#CB390A) is the skin's own accent, the design's orange. (Гарфилд
+// left out: too close to Марс.)
+const VAccent kVAccents[VTHEME_ACCENTS] = {
+    { 130, L"Марс", RGB(0xff, 0x6b, 0x1a) },     { 195, L"Сердолик", RGB(0xdc, 0x3c, 0x3c) },
+    { 247, L"Карфаген", RGB(0xc3, 0xb8, 0x9c) },
+    { 372, L"Криптон", RGB(0x72, 0xc0, 0x59) },  { 476, L"Дайвинг", RGB(0x4f, 0x7a, 0xca) },
+    { 619, L"Булат", RGB(0xab, 0xba, 0xd8) },    { 691, L"Платина", RGB(0xee, 0xee, 0xee) } };
+
+static int PaintAt(int code)   // -1: not a paint's code
+{
+    for (int i = 0; i < VTHEME_ACCENTS; i++)
+        if (kVAccents[i].code == code)
+            return i;
+    return -1;
+}
+
+int VThemeAccentIndex(int code)
+{
+    int i = PaintAt(code);
+    return i < 0 ? 0 : i;
+}
+
+COLORREF VThemeAccentColor(int code)
+{
+    return kVAccents[VThemeAccentIndex(code)].c;
+}
 
 bool VThemeAccent(VTheme* t, int code)
 {
-    for (int i = 0; i < (int)(sizeof(kPaints) / sizeof(kPaints[0])); i++)
-        if (kPaints[i].code == code) {
-            t->accent = kPaints[i].c;
-            return true;
-        }
-    return false;
+    int i = PaintAt(code);
+    if (i >= 0)
+        t->accent = kVAccents[i].c;
+    return i >= 0;
 }
 
 int VThemeAccentCode(const char* ini)
