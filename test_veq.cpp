@@ -65,10 +65,10 @@ static void TestFlat()
 static void TestBands()
 {
     int g[EQ_BANDS] = { 0 };
-    g[5] = 60;   // 1 kHz +6 dB: the headroom takes 6 dB off everything
+    g[5] = 60;   // 1 kHz +6 dB: the rest as it was (the user 29.11: a boost dimmed the other bands)
     double at = Through(g, 1000, 8000), away = Through(g, 100, 8000);
     Check(fabs(at - away - 6) < 0.6, "+6 dB at 1 kHz: 6 dB above the away bands");
-    Check(fabs(at) < 0.6 && fabs(away + 6) < 0.6, "+6 dB: the headroom - the peak at 0, the rest -6");
+    Check(fabs(at - 6) < 0.6 && fabs(away) < 0.5, "+6 dB: the peak up 6, the rest untouched (no fixed headroom)");
     g[5] = -120;
     at = Through(g, 1000, 8000);
     away = Through(g, 100, 8000);
@@ -76,7 +76,10 @@ static void TestBands()
     memset(g, 0, sizeof(g));
     g[0] = 120;
     at = Through(g, 31, 8000);
-    Check(fabs(at) < 1.0 && Through(g, 4000, 8000) < -11, "31 Hz +12: the bass up against the rest");
+    Check(fabs(at - 12) < 1.0 && fabs(Through(g, 4000, 8000)) < 0.5, "31 Hz +12: the bass up, the highs as they were");
+    g[0] = 30;
+    Check(fabs(Through(g, 1000, 8000)) < 0.2 && fabs(Through(g, 4000, 8000)) < 0.2,
+          "31 Hz +3 (a small rise): the mids and highs not dimmed");
     for (int i = 0; i < EQ_BANDS; i++)
         g[i] = -60;   // every band down: no headroom, all 6 dB lower (not taken as flat)
     Check(Through(g, 1000, 8000) < -5, "all bands -6: lower everywhere (the neighbours add up)");
@@ -93,6 +96,34 @@ static void TestBands()
     Check(half < -0.3 && half > -0.7, "0.5 dB: a step of half a decibel");
 }
 
+// The boosts' room: a limiter at the output, not a fixed cut of everything - the loud parts only, and let go after
+static void TestLimit()
+{
+    int g[EQ_BANDS] = { 0 };
+    g[0] = 120;   // 31 Hz +12 dB, a full-scale bass: 4 times over the top
+    Eq e;
+    EqInit(&e, g, kRate, 2);
+    Sine(31, 30000);
+    EqRun(&e, s_pcm, kN);
+    int clipped = 0, peak = 0;
+    for (int i = kN / 2; i < kN; i++) {
+        int a = abs(s_pcm[i * 2]);
+        clipped += a >= 32767;
+        peak = a > peak ? a : peak;
+    }
+    Check(clipped == 0 && peak > 28000, "a loud boosted bass: held under the top, not clipped, the room used");
+    for (int i = 0; i < kN; i++) {   // loud bass for a quarter second, then a quiet 1 kHz
+        double t = (double)i / kRate;
+        s_pcm[i * 2] = (short)(i < kN / 4 ? 30000 * sin(2 * 3.14159265358979 * 31 * t)
+                                          : 3000 * sin(2 * 3.14159265358979 * 1000 * t));
+        s_pcm[i * 2 + 1] = 0;
+    }
+    Eq f;
+    EqInit(&f, g, kRate, 2);
+    EqRun(&f, s_pcm, kN);
+    Check(fabs(Db(Level(0), 3000 / sqrt(2.0))) < 0.3, "after the loud part: the quiet one at its full level again");
+}
+
 static void TestSafe()
 {
     int g[EQ_BANDS];
@@ -102,10 +133,12 @@ static void TestSafe()
     EqInit(&e, g, kRate, 2);
     Sine(1000, 32767);
     EqRun(&e, s_pcm, kN);
-    bool smooth = true;   // no wrap-around: neighbours never jump by more than a sine's step can
+    bool smooth = true;   // no wrap-around: loud neighbours never flip from one sign's top to the other's
     for (int i = 1; i < kN; i++)
-        smooth &= abs(s_pcm[i * 2] - s_pcm[i * 2 - 2]) < 12000;
+        smooth &= !((s_pcm[i * 2] > 16000 && s_pcm[i * 2 - 2] < -16000) ||
+                    (s_pcm[i * 2] < -16000 && s_pcm[i * 2 - 2] > 16000));
     Check(smooth, "all at the most, a full-scale sine: no wrap-around");
+    TestLimit();
     Check(Level(1) == 0, "the right channel silent stays silent");
     Eq z;
     EqInit(&z, g, 22050, 1);

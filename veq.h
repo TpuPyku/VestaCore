@@ -2,7 +2,9 @@
 // at one step - "coarse"; ours 10 bands in 0.5 dB steps, for the sound the unit's processor plays itself: VestaHome's
 // music and internet radio, VestaAuto's Android Auto). 10 peaking filters (RBJ biquads, Q 1.41 - an octave each) at
 // 31 Hz ... 16 kHz, each -12..+12 dB; integer only when filtering (coefficients Q28, samples Q8, 64-bit sums - SMULL
-// on the unit's ARM); the boosts' headroom taken off the input so nothing clips; all bands at 0 - the sound untouched.
+// on the unit's ARM); nothing clips: a limiter at the output turns the sound down only where a boost would go over the
+// top and lets go in ~0.1 s (it was a fixed cut of the input by the biggest boost - the user 2026-11-29: a small bass
+// rise dimmed the mids and highs); all bands at 0 - the sound untouched.
 // Interleaved 16-bit PCM, 1 or 2 channels. The gains may change while another thread filters: EqChange writes `next`
 // (seq odd while it does), EqRun takes a copy of it only when no write went on during the copy - never a torn set,
 // never waiting (two sets swapped by an index tore it: two changes during one run rewrote the set in use - a drag of
@@ -17,8 +19,7 @@ struct EqCoef {
 };
 struct EqBank {
     EqCoef c[EQ_BANDS];
-    int    pre;               // the input's scale, Q15 (32768 = 1)
-    int    n;                 // the bands in use (those below 0.45 of the rate)
+    int    n;                // the bands in use (those below 0.45 of the rate)
     bool   flat;
 };
 struct Eq {
@@ -27,6 +28,7 @@ struct Eq {
     EqBank         run;        // the filtering thread's own copy
     long           runSeq;     // the seq it was copied at
     int           rate, chans;
+    int           lim;         // the limiter's gain, Q15 (32768 = 1): the filtering thread's own
     int           x1[EQ_BANDS][2], x2[EQ_BANDS][2], y1[EQ_BANDS][2], y2[EQ_BANDS][2];   // per band, per channel (Q8)
     int           err[EQ_BANDS][2];   // the rounding's remainder (Q28)
 };

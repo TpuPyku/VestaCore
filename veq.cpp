@@ -31,7 +31,6 @@ static void Peak(EqCoef* c, double hz, double db, int rate)   // RBJ's peaking f
 
 static void Make(EqBank* s, const int* gains, int rate)
 {
-    int top = 0;
     s->flat = true;
     s->n = 0;
     while (s->n < EQ_BANDS && kEqFreq[s->n] < rate * 45 / 100)
@@ -40,9 +39,7 @@ static void Make(EqBank* s, const int* gains, int rate)
         int g = Clamp(gains[i], -EQ_MAX, EQ_MAX);
         Peak(&s->c[i], kEqFreq[i], g / 10.0, rate);
         s->flat &= g == 0;
-        top = g > top ? g : top;
     }
-    s->pre = (int)floor(32768 * pow(10.0, -top / 200.0) + 0.5);   // (the boosts' headroom)
 }
 
 void EqInit(Eq* e, const int* gains, int rate, int chans)
@@ -50,6 +47,7 @@ void EqInit(Eq* e, const int* gains, int rate, int chans)
     memset(e, 0, sizeof(*e));
     e->rate = rate;
     e->chans = Clamp(chans, 1, 2);
+    e->lim = 32768;
     Make(&e->run, gains, rate);
     e->next = e->run;
 }
@@ -89,20 +87,40 @@ static int Band(const EqCoef& c, int x, int* x1, int* x2, int* y1, int* y2, int*
     return y;
 }
 
+// The limiter, one frame (both channels alike): its gain down at once to keep the loudest under the top, then back up
+// to 1 by 1/4096 of the way a frame (~0.1 s at 44.1 kHz; at least a step, so it gets all the way)
+static void Limit(Eq* e, int* v)
+{
+    static const __int64 kTop = 32766 << 8;   // Q8
+    int peak = 0;
+    for (int ch = 0; ch < e->chans; ch++)
+        peak = abs(v[ch]) > peak ? abs(v[ch]) : peak;
+    if (((__int64)peak * e->lim >> 15) > kTop)
+        e->lim = (int)((kTop << 15) / peak);
+    for (int ch = 0; ch < e->chans; ch++)
+        v[ch] = (int)((__int64)v[ch] * e->lim >> 15);
+    e->lim += (32768 - e->lim + 4095) >> 12;
+}
+
 void EqRun(Eq* e, short* pcm, int frames)
 {
     Take(e);
     const EqBank& s = e->run;
-    if (s.flat)
+    if (s.flat) {
+        e->lim = 32768;
         return;
+    }
     for (int f = 0; f < frames; f++) {
+        short* p = pcm + f * e->chans;
+        int v[2];
         for (int ch = 0; ch < e->chans; ch++) {
-            short* p = pcm + f * e->chans + ch;
-            int v = (*p * s.pre) >> 7;   // Q8, the headroom taken
+            v[ch] = p[ch] << 8;   // Q8
             for (int b = 0; b < s.n; b++)
-                v = Band(s.c[b], v, &e->x1[b][ch], &e->x2[b][ch], &e->y1[b][ch], &e->y2[b][ch], &e->err[b][ch]);
-            *p = (short)Clamp((v + 128) >> 8, -32768, 32767);
+                v[ch] = Band(s.c[b], v[ch], &e->x1[b][ch], &e->x2[b][ch], &e->y1[b][ch], &e->y2[b][ch], &e->err[b][ch]);
         }
+        Limit(e, v);
+        for (int ch = 0; ch < e->chans; ch++)
+            p[ch] = (short)((v[ch] + 128) >> 8);   // (the limiter keeps it within +-32766)
     }
 }
 
