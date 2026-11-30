@@ -27,6 +27,34 @@ void VCan3OwnerDrop(HANDLE owner)
     CloseHandle(owner);
 }
 
+HANDLE VCan3PortOpen(int tries)
+{
+    for (int i = 0; i < tries; i++) {
+        if (i)
+            Sleep(300);
+        HANDLE h = CreateFile(L"COM3:", GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+        if (h == INVALID_HANDLE_VALUE)
+            continue;
+        DCB dcb;
+        memset(&dcb, 0, sizeof(dcb));
+        dcb.DCBlength = sizeof(dcb);
+        GetCommState(h, &dcb);
+        dcb.BaudRate = 115200;   // as the panel has it (115200 8N1)
+        dcb.ByteSize = 8;
+        dcb.Parity = NOPARITY;
+        dcb.StopBits = ONESTOPBIT;
+        dcb.fBinary = TRUE;
+        dcb.fOutxCtsFlow = dcb.fOutxDsrFlow = FALSE;
+        dcb.fDtrControl = DTR_CONTROL_ENABLE;
+        dcb.fRtsControl = RTS_CONTROL_ENABLE;
+        SetCommState(h, &dcb);
+        COMMTIMEOUTS to = { 20, 0, 200, 0, 0 };
+        SetCommTimeouts(h, &to);
+        return h;
+    }
+    return INVALID_HANDLE_VALUE;
+}
+
 // The shared state: seq odd while it is written (one writer, the owner), 0 - never written; tick - GetTickCount then
 struct VCan3Shm {
     volatile LONG seq;

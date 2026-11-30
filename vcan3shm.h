@@ -22,6 +22,10 @@ bool VCan3OwnWanted(bool panelExe, bool panelRuns, DWORD upMs, bool comRead);
 HANDLE VCan3OwnerTake();
 void   VCan3OwnerDrop(HANDLE owner);
 
+// COM3 opened as the panel has it (115200 8N1; reads return after 20 ms of quiet), tries x 300 ms (an ended panel's
+// handle goes a little later); INVALID_HANDLE_VALUE - it did not open.
+HANDLE VCan3PortOpen(int tries);
+
 // The owner: the decoded state out to the others (the mapping made at the first call); false - no shared memory.
 bool VCan3ShmPut(const VCan3* c);
 // The others: the last state and its age (ms); false - none put since the unit started (or being written: next time).
