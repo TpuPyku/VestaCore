@@ -70,11 +70,50 @@ static void Shared()
     Check(age < 1000, "shared: its age - just now");
 }
 
+static volatile LONG s_dropAfter;   // the other thread holds it that long, then drops it
+
+static DWORD WINAPI HoldsThenDrops(LPVOID)
+{
+    HANDLE h = VCan3OwnerTake();
+    s_other = h ? 1 : -1;
+    Sleep(s_dropAfter);
+    VCan3OwnerDrop(h);
+    return 0;
+}
+
+static void Waits()
+{
+    s_other = 0;
+    s_dropAfter = 300;
+    HANDLE t = CreateThread(NULL, 0, HoldsThenDrops, NULL, 0, NULL);
+    while (!s_other)
+        Sleep(5);
+    Check(VCan3OwnerWait(50) == NULL, "wait: held longer than waited - refused");
+    HANDLE h = VCan3OwnerWait(3000);
+    Check(h != NULL, "wait: let go meanwhile - taken");
+    VCan3OwnerDrop(h);
+    WaitForSingleObject(t, 5000);
+    CloseHandle(t);
+}
+
+static void Want()
+{
+    Check(!VCan3Wanted(), "want: nobody asked");
+    VCan3Want(true);
+    Check(VCan3Wanted(), "want: VestaHome asked");
+    VCan3Want(true);
+    Check(VCan3Wanted(), "want: asked twice - still");
+    VCan3Want(false);
+    Check(!VCan3Wanted(), "want: let go");
+}
+
 int main()
 {
     Shared();   // (first: "nothing put yet")
     Wanted();
     Owner();
+    Waits();
+    Want();
     printf("%d checks, %d failed\n", s_checks, s_failed);
     return s_failed;
 }

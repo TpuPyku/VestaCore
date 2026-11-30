@@ -11,6 +11,7 @@
 
 #define VCAN3_MUTEX  L"VestaCOM3_Owner"
 #define VCAN3_SHM    L"VestaCAN3"
+#define VCAN3_WANT   L"VestaCOM3_Want"
 
 enum { kVCan3FreshMs = 5000 };   // a state older than that: nobody reads COM3 now
 
@@ -21,6 +22,13 @@ bool VCan3OwnWanted(bool panelExe, bool panelRuns, DWORD upMs, bool comRead);
 // COM3's owner among our programs: the mutex taken (NULL - another program has it); dropped when the port is let go.
 HANDLE VCan3OwnerTake();
 void   VCan3OwnerDrop(HANDLE owner);
+// The same, waiting up to ms for the one who has it to let it go.
+HANDLE VCan3OwnerWait(DWORD ms);
+
+// VestaHome first (its recording and its bridge give the navigators their GPS): while it wants COM3 (the named
+// event VestaCOM3_Want), another owner lets it go at once and takes the state from the shared memory instead.
+void VCan3Want(bool on);   // VestaHome: on before it takes COM3, off after it let it go
+bool VCan3Wanted();        // the others: VestaHome wants it now
 
 // COM3 opened as the panel has it (115200 8N1; reads return after 20 ms of quiet), tries x 300 ms (an ended panel's
 // handle goes a little later); INVALID_HANDLE_VALUE - it did not open.

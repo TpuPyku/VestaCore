@@ -9,14 +9,42 @@ bool VCan3OwnWanted(bool panelExe, bool panelRuns, DWORD upMs, bool comRead)
 
 HANDLE VCan3OwnerTake()
 {
+    return VCan3OwnerWait(0);
+}
+
+HANDLE VCan3OwnerWait(DWORD ms)
+{
     HANDLE h = CreateMutex(NULL, FALSE, VCAN3_MUTEX);
     if (!h)
         return NULL;
-    DWORD w = WaitForSingleObject(h, 0);   // (abandoned: its owner died - ours now)
+    DWORD w = WaitForSingleObject(h, ms);   // (abandoned: its owner died - ours now)
     if (w == WAIT_OBJECT_0 || w == WAIT_ABANDONED)
         return h;
     CloseHandle(h);
     return NULL;
+}
+
+static HANDLE WantEvent()   // (manual reset: set while VestaHome wants COM3)
+{
+    static HANDLE s_ev;
+    if (!s_ev)
+        s_ev = CreateEvent(NULL, TRUE, FALSE, VCAN3_WANT);
+    return s_ev;
+}
+
+void VCan3Want(bool on)
+{
+    HANDLE ev = WantEvent();
+    if (ev && on)
+        SetEvent(ev);
+    else if (ev)
+        ResetEvent(ev);
+}
+
+bool VCan3Wanted()
+{
+    HANDLE ev = WantEvent();
+    return ev && WaitForSingleObject(ev, 0) == WAIT_OBJECT_0;
 }
 
 void VCan3OwnerDrop(HANDLE owner)
