@@ -92,6 +92,7 @@ static void Type5(VCan3* c, int, int code, const unsigned char* d)   // the ligh
     } else if (code == 0xd7) {
         c->hasCar = true;
         c->carKmh100 = d[0] << 8 | d[1];
+        c->odoKm = (long)d[2] << 12 | d[3] << 4 | d[4] >> 4;
     } else if (code == 0xda && d[0]) {
         c->hasCool = true;
         c->coolC = d[0] - 40;

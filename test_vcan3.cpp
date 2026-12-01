@@ -154,6 +154,10 @@ static void TestFields()
     Make(f, 5, 0xd7, cs);
     VCan3Frame(&c, f);
     Check(c.hasCar && c.carKmh100 == 1234, "0xd7: the car's speed, km/h x 100 = data[0] << 8 | data[1]");
+    unsigned char od[8] = { 0x04, 0xD2, 0x0C, 0x8A, 0xF9, 0, 0, 0 };   // 0x0C << 12 | 0x8A << 4 | 0xF9 >> 4 = 51375
+    Make(f, 5, 0xd7, od);
+    VCan3Frame(&c, f);
+    Check(c.odoKm == 51375, "0xd7: the odometer, km = d2 << 12 | d3 << 4 | d4 >> 4");
     unsigned char po[8] = { 0x02, 0x00, 0x00, 0x01, 0xFF, 0xFF, 0xFF, 0xFE };
     Make(f, 4, 0xa2, po);
     VCan3Frame(&c, f);
