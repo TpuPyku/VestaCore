@@ -1,4 +1,4 @@
-// test_vobd.cpp - OBD2 and UDS through the CAN module (vobd.cpp) on the PC (test_vobd.bat).
+﻿// test_vobd.cpp - OBD2 and UDS through the CAN module (vobd.cpp) on the PC (test_vobd.bat).
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
@@ -173,6 +173,19 @@ static void Pids()
     Check(Pid(sp, 3, 0x0D, 60), "pid 0D: the speed");
     Check(Pid(ma, 4, 0x10, 277), "pid 10: the air flow, g/s x 100");
     Check(Pid(st, 6, 0x01, 0x85), "pid 01: its byte A (the lamp, the count)");
+    static const unsigned char o1[4] = { 0x41, 0x14, 0x5A, 0xFF }, o2[4] = { 0x41, 0x15, 0xA0, 0x80 },
+        o8[3] = { 0x41, 0x1B, 0xFF }, s0[3] = { 0x41, 0x06, 0x80 }, lt[3] = { 0x41, 0x07, 0x9A },
+        lean[3] = { 0x41, 0x08, 0xFF }, rich[3] = { 0x41, 0x09, 0x00 }, o0[3] = { 0x41, 0x13, 0x03 };
+    Check(Pid(o1, 4, 0x14, 450) && Pid(o2, 4, 0x15, 800), "pid 14, 15: the oxygen sensors, A x 5 mV");
+    Check(Pid(o8, 3, 0x1B, 1275), "pid 1B: bank 2's sensor 4, the top of the range");
+    Check(!Pid(o0, 3, 0x13, 15), "pid 13: the sensors present - not a value");
+    Check(Pid(s0, 3, 0x06, 0) && Pid(lt, 3, 0x07, 20), "pid 06, 07: the fuel trims, (A - 128) x 100 / 128 %");
+    Check(Pid(lean, 3, 0x08, 99) && Pid(rich, 3, 0x09, -100), "pid 08, 09: bank 2's trims, both ends");
+    static const unsigned char l1[3] = { 0x41, 0x04, 0xFE }, l2[3] = { 0x41, 0x04, 0xFF }, t2[3] = { 0x41, 0x11, 0xFF },
+        f1[3] = { 0x41, 0x2F, 0xFE }, r3[4] = { 0x41, 0x0C, 0x1A, 0xFB };
+    Check(Pid(l1, 3, 0x04, 99) && Pid(l2, 3, 0x04, 100) && Pid(t2, 3, 0x11, 100) && Pid(f1, 3, 0x2F, 99),
+          "pid 04, 11, 2F: A x 100 / 255, rounded down at both ends");
+    Check(Pid(r3, 4, 0x0C, 1726), "pid 0C: a quarter, rounded down");
     static const unsigned char r0[4] = { 0x41, 0x0C, 0, 0 }, m0[4] = { 0x41, 0x10, 0, 0 };
     Check(Pid(r0, 4, 0x0C, 0) && Pid(m0, 4, 0x10, 0), "pid: two bytes of zero - a value 0, not none");
     static const unsigned char unk[3] = { 0x41, 0x99, 0x00 }, notm1[3] = { 0x42, 0x0C, 0x10 },

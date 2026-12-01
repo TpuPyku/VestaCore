@@ -110,19 +110,27 @@ int VObdDtcs(const unsigned char* p, int len, char (*out)[10], int maxN)
     return -1;
 }
 
+// The mode 01 PIDs known here: lo..hi, the value from A (or A B when two), (x + add) x mul / div
+struct PidDef { unsigned char lo, hi, two; int add, mul, div; };
+static const PidDef kPids[] = {
+    { 0x01, 0x01, 0, 0, 1, 1 },    { 0x04, 0x04, 0, 0, 100, 255 }, { 0x11, 0x11, 0, 0, 100, 255 },
+    { 0x2F, 0x2F, 0, 0, 100, 255 }, { 0x05, 0x05, 0, -40, 1, 1 },  { 0x0F, 0x0F, 0, -40, 1, 1 },
+    { 0x0D, 0x0D, 0, 0, 1, 1 },    { 0x06, 0x09, 0, -128, 100, 128 }, { 0x14, 0x1B, 0, 0, 5, 1 },
+    { 0x0C, 0x0C, 1, 0, 1, 4 },    { 0x10, 0x10, 1, 0, 1, 1 },     { 0x42, 0x42, 1, 0, 1, 1 } };
+
 bool VObdPid(const unsigned char* p, int len, int* pid, int* val)
 {
     if (len < 3 || p[0] != 0x41)
         return false;
-    int a = p[2], ab = len >= 4 ? a << 8 | p[3] : -1;
     *pid = p[1];
-    switch (p[1]) {
-    case 0x01: *val = a; return true;
-    case 0x04: case 0x11: case 0x2F: *val = a * 100 / 255; return true;
-    case 0x05: case 0x0F: *val = a - 40; return true;
-    case 0x0D: *val = a; return true;
-    case 0x0C: *val = ab / 4; return ab >= 0;
-    case 0x10: case 0x42: *val = ab; return ab >= 0;
+    for (int i = 0; i < (int)(sizeof(kPids) / sizeof(kPids[0])); i++) {
+        const PidDef& d = kPids[i];
+        if (p[1] < d.lo || p[1] > d.hi)
+            continue;
+        if (d.two && len < 4)
+            return false;
+        *val = ((d.two ? p[2] << 8 | p[3] : p[2]) + d.add) * d.mul / d.div;
+        return true;
     }
     return false;
 }

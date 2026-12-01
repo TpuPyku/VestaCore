@@ -40,8 +40,10 @@ void VObdCode(int hi, int lo, char* out);
 
 // A mode 01 answer (41 pid A B ...): the PID and its value in whole units - 0x42 the module's voltage in mV, 0x04
 // the load %, 0x11 the throttle %, 0x2F the fuel %, 0x0F the intake °C, 0x05 the coolant °C, 0x0C the revs,
-// 0x0D the speed km/h, 0x10 the air flow g/s x 100, 0x01 its byte A (the lamp 0x80, the codes' count 0x7F); false -
-// not such an answer or a PID not known here
+// 0x0D the speed km/h, 0x10 the air flow g/s x 100, 0x01 its byte A (the lamp 0x80, the codes' count 0x7F), 0x06..0x09
+// the fuel trims % (short/long, bank 1/2; + leaner, the ECU adds fuel), 0x14..0x1B the oxygen sensors' voltage in mV
+// (A / 200 V; bank 1 sensor 1 = 0x14, sensor 2 behind the catalyst = 0x15); false - not such an answer or a PID not
+// known here
 bool VObdPid(const unsigned char* p, int len, int* pid, int* val);
 
 #endif
