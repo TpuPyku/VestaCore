@@ -44,6 +44,9 @@ void VCan3Init(VCan3* c);
 bool VCan3Valid(const unsigned char* f);           // 16 bytes: the zero head and the sum
 void VCan3Frame(VCan3* c, const unsigned char* f); // one valid frame into the fields
 int  VCan3Feed(VCan3* c, const unsigned char* p, int n);   // bytes as read; the frames found in them
+// The same, each frame of type 7 (CAN 0x7xx: the diagnostics - the OBD and UDS answers through the module 1.39,
+// VestaTrip 2026-12-01) also given to diag(ctx, the 16 bytes); diag NULL - none.
+int  VCan3FeedEx(VCan3* c, const unsigned char* p, int n, void (*diag)(void* ctx, const unsigned char* f), void* ctx);
 
 // The lines can_panel writes to VSP4 / VSP5 / COM7 (COM4 / COM5 for the readers), for the navigators when the
 // panel is off (the user 2026-11-27). Each "...*XX" + CR LF (XX: the XOR after the first char); false - not known yet

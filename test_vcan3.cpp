@@ -361,11 +361,42 @@ static void TestNmea()
           "GGA: whole degrees");
 }
 
+// The diagnostics (0x7xx: the module's type 7, VestaTrip's OBD answers) given to the caller, the rest decoded
+static int s_diagN;
+static unsigned char s_diagLast[16];
+static void* s_diagCtx;
+
+static void OnDiag(void* ctx, const unsigned char* f)
+{
+    s_diagN++;
+    memcpy(s_diagLast, f, 16);
+    s_diagCtx = ctx;
+}
+
+static void TestFeedEx()
+{
+    VCan3 c;
+    VCan3Init(&c);
+    unsigned char s[16 * 3], d[8] = { 0x03, 0x43, 0x01, 0x33, 0, 0, 0, 0 }, r[8] = { 0x50, 0, 0, 0, 0, 0, 0, 0 };
+    Make(s, 7, 0xe8, d);
+    Make(s + 16, 1, 0x86, r);
+    Make(s + 32, 7, 0x65, d);
+    int ctx = 0;
+    int n = VCan3FeedEx(&c, s, sizeof(s), OnDiag, &ctx);
+    Check(n == 3 && c.frames == 3, "feed ex: every frame counted");
+    Check(s_diagN == 2 && s_diagCtx == &ctx, "feed ex: the two 0x7xx ones given, with the context");
+    Check(!memcmp(s_diagLast, s + 32, 16), "feed ex: the frame as it came");
+    Check(c.hasRpm && c.rpm == (0x5000 >> 3), "feed ex: the others decoded");
+    VCan3Feed(&c, s, 16);
+    Check(s_diagN == 2 && c.frames == 4, "feed: no callback, the 0x7xx one only counted");
+}
+
 int main()
 {
     TestValid();
     TestFields();
     TestFeed();
+    TestFeedEx();
     TestReal();
     TestReal6();
     TestNmea();

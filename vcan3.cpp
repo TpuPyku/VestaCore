@@ -128,6 +128,11 @@ void VCan3Frame(VCan3* c, const unsigned char* f)
 
 int VCan3Feed(VCan3* c, const unsigned char* p, int n)
 {
+    return VCan3FeedEx(c, p, n, NULL, NULL);
+}
+
+int VCan3FeedEx(VCan3* c, const unsigned char* p, int n, void (*diag)(void* ctx, const unsigned char* f), void* ctx)
+{
     int found = 0;
     for (int i = 0; i < n; i++) {
         c->win[c->have++] = p[i];
@@ -135,6 +140,8 @@ int VCan3Feed(VCan3* c, const unsigned char* p, int n)
             continue;
         if (VCan3Valid(c->win)) {
             VCan3Frame(c, c->win);
+            if (diag && c->win[4] == 7)
+                diag(ctx, c->win);
             c->frames++;
             found++;
             c->have = 0;
