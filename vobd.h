@@ -9,6 +9,9 @@
 
 enum { kVObdEngine = 0x7E0, kVObdEngineAns = 0x7E8,   // the engine's ECU (OBD2 and UDS)
        kVObdBody = 0x745, kVObdBodyAns = 0x765,       // the body's unit (UCH/BCM: UDS; seen as 0x765 on the bus)
+       // the AMT gearbox's unit (UDS): from a third-party diagnostics project, NOT confirmed by AVTOVAZ's
+       // instructions; a car without AMT does not answer
+       kVObdAmt = 0x7E1, kVObdAmtAns = 0x7E9,
        kVObdRxMax = 256 };
 
 // A frame for the module: 00 00 | ID (32 bits BE) | data[8] | (0x10000 - the first 14 bytes' sum) BE

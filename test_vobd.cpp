@@ -31,6 +31,8 @@ static void Frames()
     unsigned char seven[16];
     Check(VObdRequest(seven, kVObdBody, eight, 7) && seven[4] == 0x07 && seven[5] == 0x45 && seven[6] == 7 &&
           seven[13] == 7 && VCan3Valid(seven), "request: 7 bytes fill the frame, the body's ID");
+    Check(VObdRequest(seven, kVObdAmt, eight, 3) && seven[4] == 0x07 && seven[5] == 0xE1 && kVObdAmtAns == 0x7E9,
+          "request: the AMT unit's ID, its answer's");
     static const unsigned char flow[16] = { 0, 0, 0, 0, 0x07, 0xE0, 0x30, 0, 0, 0, 0, 0, 0, 0, 0xFE, 0xE9 };
     VObdFlow(f, kVObdEngine);
     Check(!memcmp(f, flow, 16) && VCan3Valid(f), "flow control: 30 00 00, all the rest at once");
