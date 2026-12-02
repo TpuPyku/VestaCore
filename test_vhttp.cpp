@@ -127,8 +127,33 @@ static void TestStream()
     }
     Check(got >= 32768, "the stream's 32 KB");
     Check(strstr(type, "aac") != 0 || strstr(type, "audio") != 0, "the stream's Content-Type");
+    Check(HttpStreamLength(s) == -1, "an endless stream: no length");
     HttpStreamAbort(s);
     Check(HttpStreamRead(s, buf, sizeof(buf)) <= 0, "an aborted stream reads nothing");
+    HttpStreamClose(s);
+}
+
+// A whole file as a stream (VestaHome's camera base, ~100 KB: Kazakhstan's openSpeedcam on Google Drive - a 303 to
+// drive.usercontent.google.com first): its Content-Length, and that many bytes read till the close.
+static void TestStreamFile()
+{
+    int err = -1, metaint = -1;
+    char name[64], type[64];
+    HttpStream* s = HttpStreamOpen("https://drive.google.com/uc?export=download&id=1dJRH4uyQ2vNtpPPXqcaMOp5nyhs0rYvN",
+                                   &err, &metaint, name, sizeof(name), type, sizeof(type));
+    Check(s != 0, "a file stream opened (through the redirect)");
+    if (!s) {
+        printf("  (error %d)\n", err);
+        return;
+    }
+    int len = HttpStreamLength(s), got = 0;
+    char buf[4096], head[8] = "";
+    for (int k; (k = HttpStreamRead(s, buf, sizeof(buf))) > 0; got += k)
+        if (!got)
+            memcpy(head, buf, k < 7 ? k : 7);
+    Check(len > 10000, "the file's Content-Length");
+    Check(got == len, "the whole file read, as long as told");
+    Check(!strncmp(head, "IDX,", 4), "the file itself, not a page");
     HttpStreamClose(s);
 }
 
@@ -189,6 +214,7 @@ int main()
     TestHeaders();
     TestThreads();
     TestStream();
+    TestStreamFile();
     TestNet();
     HttpCloseAll();
     printf("%d checks, %d failed\n", s_checks, s_failed);

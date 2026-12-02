@@ -63,7 +63,7 @@ API — `vtask.h`: `TaskSample(&TaskInfo, self)`, `TaskSort`, `TaskKill`, `TaskI
   (интернет-радио): HTTP/1.0, ICY-метаданные, переадресации, прерывание чтения из другого потока.
 - Программа задаёт при запуске User-Agent, Accept, предел размера ответа и свой журнал.
 
-API — `vhttp.h`: `HttpInit(&HttpSetup)`, `HttpGet`, `HttpSetGpsDate`, `HttpCloseAll`, `HttpStreamOpen/Read/Abort/Close`.
+API — `vhttp.h`: `HttpInit(&HttpSetup)`, `HttpGet`, `HttpSetGpsDate`, `HttpCloseAll`, `HttpStreamOpen/Read/Length/Abort/Close` (`HttpStreamLength`: Content-Length, -1 none - a whole file read as a stream tells a cut download).
 Проверка — `test_vhttp.bat` (ПК, нужен интернет: настоящие серверы).
 
 ### `vhap` — протокол дополнений VestaHome

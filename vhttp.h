@@ -34,6 +34,8 @@ void HttpCloseAll();
 struct HttpStream;
 HttpStream* HttpStreamOpen(const char* url, int* err, int* metaint, char* name, int nameCap, char* type, int typeCap);
 int  HttpStreamRead(HttpStream* s, char* buf, int len);   // the body's bytes; <= 0: closed, broken or aborted
+int  HttpStreamLength(HttpStream* s);   // the answer's Content-Length, -1 none (an endless stream): a whole file's
+                                        // reader tells a cut download by it
 void HttpStreamAbort(HttpStream* s);                       // from another thread: the blocked read returns
 void HttpStreamClose(HttpStream* s);
 

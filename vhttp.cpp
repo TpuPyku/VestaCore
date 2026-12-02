@@ -691,6 +691,7 @@ struct HttpStream {
     NetStream net;
     char      buf[4096];   // what came with the headers
     int       pos, end;
+    int       length;      // Content-Length, -1 none
 };
 
 static void OwnAnchor(br_x509_trust_anchor* a, const NetCa* ca)
@@ -812,6 +813,7 @@ static int StreamRequest(HttpStream* st, const char* url, char* location, int lo
     int port;
     bool https;
     location[0] = 0;
+    st->length = -1;
     if (!SplitUrl(url, &https, host, sizeof(host), &port, path, sizeof(path)))
         return NET_HTTP;
     int err = NetStart(&st->net, host, port, https, NULL);
@@ -854,6 +856,8 @@ static int StreamRequest(HttpStream* st, const char* url, char* location, int lo
             else
                 _snprintf(location, locCap, "%s", v);
             location[locCap - 1] = 0;
+        } else if (!_strnicmp(line, "Content-Length:", 15)) {
+            st->length = atoi(v);
         } else if (!_strnicmp(line, "icy-metaint:", 12)) {
             *metaint = atoi(v);
         } else if (!_strnicmp(line, "icy-name:", 9)) {
@@ -916,6 +920,11 @@ int HttpStreamRead(HttpStream* st, char* buf, int len)
         return k;
     }
     return NetRaw(&st->net, buf, len);
+}
+
+int HttpStreamLength(HttpStream* st)
+{
+    return st->length;
 }
 
 void HttpStreamAbort(HttpStream* st)
