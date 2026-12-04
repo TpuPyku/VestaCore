@@ -2,3 +2,4 @@ plugins/*/obj/
 plugins/*/out/*PC.exe
 obj/
 LastCoverageResults.log
+__pycache__/
