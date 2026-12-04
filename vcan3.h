@@ -33,7 +33,7 @@ struct VCan3 {
     // (can_panel 1.3.6.1's @ANG builder VA 0x17f2c, 2026-11-27; not 0x46); wheelN: frames of it so far
     bool hasWheel;  int  wheel;  unsigned long wheelN;
     bool hasCar;    int  carKmh100;   // type 5 0xd7: the car's speed, km/h x 100 (the panel's "@,%03d" line)
-                    long odoKm;       // and the odometer, km: d2 << 12 | d3 << 4 | d4 >> 4 (can_panel 1.3.6.1)
+                    long odoKm;       // and the odometer, km: the 10 m counter d2 << 20 | d3 << 12 | d4 << 4 | d5 >> 4, / 100 (COM3 drive 27.11)
     bool hasPos;    long lat, lon;    // type 4 0xa2: 1/600000 degree, signed (posN: frames of it so far)
     unsigned long posN;
     bool hasMove;   int  kn100, course100, day, month, year;   // type 4 0xa6: knots x 100, degrees x 100, the date
