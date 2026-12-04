@@ -24,5 +24,9 @@ bool UpdateFileScan(const wchar_t* exe, unsigned char sha[32], char* ver, int ca
 // The boot job's text: "path=", "version=", "sha256=" lines (UTF-8); its length, -1 no room.
 int  UpdateJobText(const wchar_t* exe, const char* ver, const unsigned char sha[32], char* out, int cap);
 bool UpdateJobParse(const char* t, int n, wchar_t* exe, int ecap, char* ver, int vcap, unsigned char sha[32]);
+// The set from the card (VestaHomeInstall's bundle, 2026-12-04): its bundle.txt's "version=" to ver (cap with its 0;
+// "" none) and whether it is still to install - its result.txt (res, NULL none) of another version, or a part not "ok",
+// or the shortcuts not written ("apps=-1"). false - no version (or longer than the room).
+bool UpdateSetPending(const char* set, int n, const char* res, int m, char* ver, int cap);
 
 #endif

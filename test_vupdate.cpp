@@ -160,6 +160,42 @@ static void TestJob()
     Check(!UpdateJobParse(nov, nn, exe, MAX_PATH, v, 32, back), "job: no version line - none");
 }
 
+static void TestSet()
+{
+    char v[32];
+    const char* set = "# the set\r\nversion=1.0.261204\r\npart=widgets\r\n";
+    int n = (int)strlen(set);
+    Check(UpdateSetPending(set, n, NULL, 0, v, 32) && !strcmp(v, "1.0.261204"), "set: never installed - pending");
+    const char* done = "version=1.0.261204\r\npart=widgets ok\r\napps=2\r\n";
+    Check(!UpdateSetPending(set, n, done, (int)strlen(done), v, 32) && !strcmp(v, "1.0.261204"), "set: installed");
+    const char* older = "version=1.0.261201\r\npart=widgets ok\r\napps=2\r\n";
+    Check(UpdateSetPending(set, n, older, (int)strlen(older), v, 32), "set: an older one installed - pending");
+    const char* failed = "version=1.0.261204\r\npart=widgets ok\r\npart=osmapsce fail no room\r\napps=2\r\n";
+    Check(UpdateSetPending(set, n, failed, (int)strlen(failed), v, 32), "set: a part failed - pending");
+    const char* noapps = "version=1.0.261204\r\npart=widgets ok\r\napps=-1\r\n";
+    Check(UpdateSetPending(set, n, noapps, (int)strlen(noapps), v, 32), "set: the shortcuts not written - pending");
+    const char* skipped = "version=1.0.261204\r\npart=widgets skip VestaHome not installed\r\napps=-1";
+    Check(UpdateSetPending(set, n, skipped, (int)strlen(skipped), v, 32), "set: skipped, no newline at the end - pending");
+    Check(UpdateSetPending(set, n, done, 17, v, 32), "set: the res's own bytes (cut in its version)");
+    Check(!UpdateSetPending("part=a\n", 7, NULL, 0, v, 32) && !v[0], "set: no version - none");
+    Check(!UpdateSetPending("version=\n", 9, NULL, 0, v, 32) && !v[0], "set: an empty version - none");
+    Check(!UpdateSetPending(set, n, NULL, 0, v, 10) && !v[0], "set: a version longer than the room - none");
+    Check(UpdateSetPending(set, n, NULL, 0, v, 11) && !strcmp(v, "1.0.261204"), "set: just the room");
+    Check(!UpdateSetPending(set, 19, NULL, 0, v, 32) && !v[0], "set: cut before its version - none");
+    const char* failv = "version=1.0.261204 fail\r\n";
+    Check(UpdateSetPending(set, n, failv, (int)strlen(failv), v, 32), "set: a version with more after it - another one");
+    const char* partok = "version=1.0.261204\npart=failsafe ok\n";
+    Check(!UpdateSetPending(set, n, partok, (int)strlen(partok), v, 32), "set: 'fail' in a part's id - not a failure");
+    const char* nopart = "version=1.0.261204\npart=widgets\n";
+    Check(UpdateSetPending(set, n, nopart, (int)strlen(nopart), v, 32), "set: a part with no outcome - pending");
+    const char* noid = "version=1.0.261204\npart=\napps=2\n";
+    Check(UpdateSetPending(set, n, noid, (int)strlen(noid), v, 32), "set: a part line with nothing - pending");
+    const char* first = "part=widgets fail\nversion=1.0.261204\n";
+    Check(UpdateSetPending(set, n, first, (int)strlen(first), v, 32), "set: a failed part on the first line - pending");
+    const char* last = "version=1.0.261204\napps=2\npart=widgets ok";
+    Check(!UpdateSetPending(set, n, last, (int)strlen(last), v, 32), "set: the last part ok, no newline - installed");
+}
+
 int main()
 {
     GetTempPathW(MAX_PATH, s_dir);
@@ -167,6 +203,7 @@ int main()
     TestCompare();
     TestCheck();
     TestJob();
+    TestSet();
     printf("test_vupdate: %d checks, %d failed\n", s_checks, s_failed);
     return s_failed;
 }

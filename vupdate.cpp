@@ -145,3 +145,45 @@ bool UpdateJobParse(const char* t, int n, wchar_t* exe, int ecap, char* ver, int
     exe[w > 0 ? w : 0] = 0;
     return w > 0;
 }
+
+// result.txt's part line "part=<id> <outcome>" (len without its \r\n): not "ok" - false; any other line - true.
+static bool PartOk(const char* l, int len)
+{
+    const char* sp = (const char*)memchr(l, ' ', len);
+    return len < 5 || memcmp(l, "part=", 5) || (sp && l + len - sp == 3 && !memcmp(sp, " ok", 3));
+}
+
+// result.txt's part lines: every one "part=<id> ok".
+static bool SetPartsOk(const char* t, int n)
+{
+    for (int at = 0; at < n;) {
+        int e = at;
+        while (e < n && t[e] != '\n')
+            e++;
+        if (!PartOk(t + at, (e > at && t[e - 1] == '\r' ? e - 1 : e) - at))
+            return false;
+        at = e + 1;
+    }
+    return true;
+}
+
+// result.txt of this version (v, vl), every part in, the shortcuts written.
+static bool SetDone(const char* res, int m, const char* v, int vl)
+{
+    const char *rv, *fa;
+    int rl, al;
+    return res && LicenseField(res, m, "version=", &rv, &rl) && rl == vl && !memcmp(rv, v, vl) && SetPartsOk(res, m)
+           && !(LicenseField(res, m, "apps=", &fa, &al) && al == 2 && !memcmp(fa, "-1", 2));
+}
+
+bool UpdateSetPending(const char* set, int n, const char* res, int m, char* ver, int cap)
+{
+    const char* fv;
+    int vl;
+    ver[0] = 0;
+    if (!LicenseField(set, n, "version=", &fv, &vl) || vl >= cap)
+        return false;
+    memcpy(ver, fv, vl);
+    ver[vl] = 0;
+    return !SetDone(res, m, fv, vl);
+}
