@@ -17,7 +17,8 @@ void VThemeDefaults(VTheme* t);   // VestaHome's built-in colours (Марс)
 // A skin file's text (UTF-8, its BOM allowed): its [colors] lines over t. user: user_skin.ini (its accent noted).
 void VThemeColors(VTheme* t, const char* text, bool user);
 // The accents (VestaHome's "Тема", the user 2026-10-23): Lada Vesta's paints that show on the dark grey, the one table
-// of every program (VestaHome's picker, its stub's splash, OSMapsCE); [0] Марс - the skin's own.
+// of every program (VestaHome's picker, its stub's splash, OSMapsCE); [0] Марс, always the orange (the user
+// 2026-12-05: a theme's own colour is a tile of its own, after them - screen.accent=0).
 enum { VTHEME_ACCENTS = 7 };
 struct VAccent { int code; const wchar_t* name; COLORREF c; };
 extern const VAccent kVAccents[VTHEME_ACCENTS];
@@ -31,8 +32,8 @@ int  VThemeAccentCode(const char* ini);   // VestaHome.ini's screen.accent (its 
 // empty, longer than cap - 1, or not one plain folder name (no \ / :, not . or ..).
 bool VThemeName(const char* ini, wchar_t* out, int cap);
 // All of it from VestaHome's folder vh (ending in '\'; "" - the built-in colours only): Skin\skin.ini, the chosen
-// theme's VHContent\Skin\<name>\user_skin.ini (its accent is the skin's own, as Марс), then VHContent\Skin\user_skin.ini
-// (the card's, then the partition's over it).
+// theme's VHContent\Skin\<name>\user_skin.ini (its accent is the skin's own: screen.accent 0 or none), then
+// VHContent\Skin\user_skin.ini (the card's, then the partition's over it).
 void VThemeLoad(VTheme* t, const wchar_t* vh);
 // VestaHome's folder: \ResidentFlash\VestaHome\, \SDMMC\VestaHome\ (as its stub looks), the PC: VestaHome\ beside
 // this exe. false - none (out "").

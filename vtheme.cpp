@@ -251,7 +251,7 @@ void VThemeLoad(VTheme* t, const wchar_t* vh)
     free(ini);
     COLORREF skin = t->accent;
     UserColors(t, vh, L"", true);
-    if (!t->userAccent && (code == 130 || !VThemeAccent(t, code)))   // Марс / none: the skin's
+    if (!t->userAccent && !VThemeAccent(t, code))   // 0 / none: the skin's (the theme's) own
         t->accent = skin;
 }
 

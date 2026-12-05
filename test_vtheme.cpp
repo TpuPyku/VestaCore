@@ -97,7 +97,13 @@ static void TestLoad()
     Check(!wcscmp(t.vh, L"obj\\vh\\"), "load: the folder kept");
     Write("obj\\vh\\VestaHome.ini", "screen.accent=130\n");
     VThemeLoad(&t, L"obj\\vh\\");
-    Check(t.accent == RGB(0x22, 0x22, 0x22), "load: Марс is the skin's own accent");
+    Check(t.accent == RGB(0xff, 0x6b, 0x1a), "load: Марс is orange, not the skin's");
+    Write("obj\\vh\\VestaHome.ini", "screen.accent=0\n");
+    VThemeLoad(&t, L"obj\\vh\\");
+    Check(t.accent == RGB(0x22, 0x22, 0x22), "load: 0 - the skin's own accent");
+    Write("obj\\vh\\VestaHome.ini", "radio.list=1\n");
+    VThemeLoad(&t, L"obj\\vh\\");
+    Check(t.accent == RGB(0x22, 0x22, 0x22), "load: none - the skin's own accent");
     // the user's skins (the PC: in VestaHome's folder): the card's, then the partition's over it
     CreateDirectoryA("obj\\vh\\VHContent", NULL);
     CreateDirectoryA("obj\\vh\\VHContent\\Skin", NULL);
@@ -125,7 +131,10 @@ static void TestLoad()
     Check(t.accent == RGB(0x66, 0x66, 0x66), "theme: the user's accent still wins");
     DeleteFileA("obj\\vh\\VHContent\\Skin\\user_skin.ini");
     VThemeLoad(&t, L"obj\\vh\\");
-    Check(t.accent == RGB(0xaa, 0xaa, 0xaa) && !t.userAccent, "theme: Марс - the theme's own accent");
+    Check(t.accent == RGB(0xff, 0x6b, 0x1a) && !t.userAccent, "theme: Марс stays orange");
+    Write("obj\\vh\\VestaHome.ini", "screen.accent=0\nscreen.skin=Mist\n");
+    VThemeLoad(&t, L"obj\\vh\\");
+    Check(t.accent == RGB(0xaa, 0xaa, 0xaa) && !t.userAccent, "theme: 0 - the theme's own accent");
     Write("obj\\vh\\VestaHome.ini", "screen.accent=195\nscreen.skin=Mist\n");
     VThemeLoad(&t, L"obj\\vh\\");
     Check(t.accent == RGB(0xdc, 0x3c, 0x3c), "theme: the chosen accent over the theme's");
