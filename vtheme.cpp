@@ -148,12 +148,40 @@ bool VThemeAccent(VTheme* t, int code)
     return i >= 0;
 }
 
+static const char* IniValue(const char* ini, const char* key, int* n)   // a line's "key=": its value, its length
+{
+    int k = (int)strlen(key);
+    for (const char* p = ini; (p = strstr(p, key)) != NULL; p++)
+        if (p == ini || p[-1] == '\n') {
+            const char* v = p + k;
+            *n = (int)strcspn(v, "\r\n");
+            return v;
+        }
+    return NULL;
+}
+
 int VThemeAccentCode(const char* ini)
 {
-    for (const char* p = ini; (p = strstr(p, "screen.accent=")) != NULL; p++)
-        if (p == ini || p[-1] == '\n')
-            return atoi(p + 14);
-    return 0;
+    int n;
+    const char* v = IniValue(ini, "screen.accent=", &n);
+    return v ? atoi(v) : 0;
+}
+
+static bool FolderName(const wchar_t* s)   // one plain folder name
+{
+    return s[0] && wcscmp(s, L".") && wcscmp(s, L"..") && !wcspbrk(s, L"\\/:");
+}
+
+bool VThemeName(const char* ini, wchar_t* out, int cap)
+{
+    int n;
+    const char* v = IniValue(ini, "screen.skin=", &n);
+    int w = v ? MultiByteToWideChar(CP_UTF8, 0, v, n, out, cap - 1) : 0;   // (0: empty, or no room)
+    out[w] = 0;
+    if (FolderName(out))
+        return true;
+    out[0] = 0;
+    return false;
 }
 
 static char* ReadText(const wchar_t* path)   // the file with a zero after it; NULL none (64 KB at most)
@@ -182,6 +210,28 @@ static void ColorsOfFile(VTheme* t, const wchar_t* dir, const wchar_t* name, boo
     free(text);
 }
 
+// The user's skin folders, the card's first (the partition's wins - VestaHome's LoadSkin): VHContent\Skin\<sub>.
+static void UserDirs(wchar_t (*dirs)[MAX_PATH], const wchar_t* vh, const wchar_t* sub)
+{
+#ifdef UNDER_CE
+    (void)vh;
+    _snwprintf(dirs[0], MAX_PATH, L"\\SDMemory\\VHContent\\Skin\\%s", sub);
+    _snwprintf(dirs[1], MAX_PATH, L"\\ResidentFlash\\VHContent\\Skin\\%s", sub);
+#else
+    _snwprintf(dirs[0], MAX_PATH, L"%sSDMemory\\VHContent\\Skin\\%s", vh, sub);
+    _snwprintf(dirs[1], MAX_PATH, L"%sVHContent\\Skin\\%s", vh, sub);
+#endif
+    dirs[0][MAX_PATH - 1] = dirs[1][MAX_PATH - 1] = 0;
+}
+
+static void UserColors(VTheme* t, const wchar_t* vh, const wchar_t* sub, bool user)
+{
+    wchar_t dirs[2][MAX_PATH];
+    UserDirs(dirs, vh, sub);
+    ColorsOfFile(t, dirs[0], L"user_skin.ini", user);
+    ColorsOfFile(t, dirs[1], L"user_skin.ini", user);
+}
+
 void VThemeLoad(VTheme* t, const wchar_t* vh)
 {
     VThemeDefaults(t);
@@ -189,24 +239,18 @@ void VThemeLoad(VTheme* t, const wchar_t* vh)
     if (!vh[0])
         return;
     ColorsOfFile(t, vh, L"Skin\\skin.ini", false);
-    wchar_t path[MAX_PATH];
+    wchar_t path[MAX_PATH], theme[66];   // (a name up to 63, its '\')
     _snwprintf(path, MAX_PATH, L"%sVestaHome.ini", vh);
     path[MAX_PATH - 1] = 0;
     char* ini = ReadText(path);
     int code = ini ? VThemeAccentCode(ini) : 0;
+    if (ini && VThemeName(ini, theme, 64)) {   // the theme: as the skin (its accent the own one)
+        wcscat(theme, L"\\");
+        UserColors(t, vh, theme, false);
+    }
     free(ini);
     COLORREF skin = t->accent;
-    wchar_t udirs[2][MAX_PATH];   // the card's first: the partition's wins (VestaHome's LoadSkin)
-#ifdef UNDER_CE
-    wcscpy(udirs[0], L"\\SDMemory\\VHContent\\Skin\\");
-    wcscpy(udirs[1], L"\\ResidentFlash\\VHContent\\Skin\\");
-#else
-    _snwprintf(udirs[0], MAX_PATH, L"%sSDMemory\\VHContent\\Skin\\", vh);
-    _snwprintf(udirs[1], MAX_PATH, L"%sVHContent\\Skin\\", vh);
-    udirs[0][MAX_PATH - 1] = udirs[1][MAX_PATH - 1] = 0;
-#endif
-    for (int i = 0; i < 2; i++)
-        ColorsOfFile(t, udirs[i], L"user_skin.ini", true);
+    UserColors(t, vh, L"", true);
     if (!t->userAccent && (code == 130 || !VThemeAccent(t, code)))   // Марс / none: the skin's
         t->accent = skin;
 }

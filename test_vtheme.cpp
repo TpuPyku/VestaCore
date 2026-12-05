@@ -111,10 +111,55 @@ static void TestLoad()
     Check(t.panel == RGB(0x33, 0x33, 0x33), "load: the card's user skin");
     Check(t.text == RGB(0x55, 0x55, 0x55), "load: the partition's wins");
     Check(t.accent == RGB(0x66, 0x66, 0x66) && t.userAccent, "load: the user's accent over the chosen one");
+    // a theme (screen.skin): its folder in VHContent\Skin between the skin and the user's; its accent the skin's own
+    CreateDirectoryA("obj\\vh\\VHContent\\Skin\\Mist", NULL);
+    CreateDirectoryA("obj\\vh\\SDMemory\\VHContent\\Skin\\Mist", NULL);
+    Write("obj\\vh\\SDMemory\\VHContent\\Skin\\Mist\\user_skin.ini", "[colors]\nline = 777777\nmuted = 787878\n");
+    Write("obj\\vh\\VHContent\\Skin\\Mist\\user_skin.ini", "[colors]\nink = 888888\npanel = 999999\nline = 7a7a7a\naccent = aaaaaa\n");
+    Write("obj\\vh\\VestaHome.ini", "screen.accent=130\nscreen.skin=Mist\n");
+    VThemeLoad(&t, L"obj\\vh\\");
+    Check(t.ink == RGB(0x88, 0x88, 0x88), "theme: over the skin");
+    Check(t.muted == RGB(0x78, 0x78, 0x78), "theme: the card's folder");
+    Check(t.line == RGB(0x7a, 0x7a, 0x7a), "theme: the partition's wins");
+    Check(t.panel == RGB(0x33, 0x33, 0x33), "theme: the user's skin over it");
+    Check(t.accent == RGB(0x66, 0x66, 0x66), "theme: the user's accent still wins");
+    DeleteFileA("obj\\vh\\VHContent\\Skin\\user_skin.ini");
+    VThemeLoad(&t, L"obj\\vh\\");
+    Check(t.accent == RGB(0xaa, 0xaa, 0xaa) && !t.userAccent, "theme: Марс - the theme's own accent");
+    Write("obj\\vh\\VestaHome.ini", "screen.accent=195\nscreen.skin=Mist\n");
+    VThemeLoad(&t, L"obj\\vh\\");
+    Check(t.accent == RGB(0xdc, 0x3c, 0x3c), "theme: the chosen accent over the theme's");
+    Write("obj\\vh\\VestaHome.ini", "screen.accent=195\n");
+    VThemeLoad(&t, L"obj\\vh\\");
+    Check(t.ink == RGB(0x11, 0x11, 0x11), "theme: none chosen - not read");
+    DeleteFileA("obj\\vh\\VHContent\\Skin\\Mist\\user_skin.ini");
+    DeleteFileA("obj\\vh\\SDMemory\\VHContent\\Skin\\Mist\\user_skin.ini");
     DeleteFileA("obj\\vh\\VHContent\\Skin\\user_skin.ini");
     DeleteFileA("obj\\vh\\SDMemory\\VHContent\\Skin\\user_skin.ini");
     VThemeLoad(&t, L"");
     Check(t.ink == RGB(0x0e, 0x10, 0x13) && !t.vh[0], "load: no folder, the built-in");
+}
+
+static void TestName()   // screen.skin: the chosen theme's folder in VHContent\Skin
+{
+    wchar_t n[64];
+    Check(VThemeName("a=1\nscreen.skin=Blue Mist\r\nb=2\n", n, 64) && !wcscmp(n, L"Blue Mist"), "name: read");
+    Check(VThemeName("screen.skin=Mist", n, 64) && !wcscmp(n, L"Mist"), "name: the first line, no line end");
+    Check(VThemeName("screen.skin=\xD0\xA2\xD1\x83\xD0\xBC\xD0\xB0\xD0\xBD\n", n, 64)
+          && !wcscmp(n, L"\x0422\x0443\x043c\x0430\x043d"), "name: UTF-8");
+    wcscpy(n, L"zz");
+    Check(!VThemeName("screen.accent=130\n", n, 64) && !n[0], "name: none");
+    Check(VThemeName("screen.skin=A\n", n, 64) && !wcscmp(n, L"A"), "name: one letter");
+    Check(!VThemeName("screen.theme=1\n", n, 64) && !n[0], "name: not the day and night's screen.theme");
+    Check(!VThemeName("xscreen.skin=Mist\n", n, 64) && !n[0], "name: not at a line's start");
+    Check(!VThemeName("screen.skin=\r\n", n, 64) && !n[0], "name: empty - the standard");
+    Check(!VThemeName("screen.skin=..\n", n, 64) && !n[0], "name: not ..");
+    Check(!VThemeName("screen.skin=.\n", n, 64) && !n[0], "name: not .");
+    Check(!VThemeName("screen.skin=a\\b\n", n, 64) && !n[0], "name: no backslash");
+    Check(!VThemeName("screen.skin=a/b\n", n, 64) && !n[0], "name: no slash");
+    Check(!VThemeName("screen.skin=c:x\n", n, 64) && !n[0], "name: no colon");
+    Check(!VThemeName("screen.skin=abcdefgh\n", n, 8) && !n[0], "name: too long for the room");
+    Check(VThemeName("screen.skin=abcdefg\n", n, 8) && !wcscmp(n, L"abcdefg"), "name: just fits");
 }
 
 static void TestFind()   // the PC: VestaHome\ beside the exe (obj\), with its skin
@@ -134,6 +179,7 @@ int main()
 {
     TestColors();
     TestAccent();
+    TestName();
     TestLoad();
     TestFind();
     printf("%d checks, %d failed\n", s_checks, s_failed);

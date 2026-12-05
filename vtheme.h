@@ -26,8 +26,13 @@ COLORREF VThemeAccentColor(int code);   // its colour; an unknown code - Мар�
 // The accent of a Lada paint code: false - not one of them (t not changed).
 bool VThemeAccent(VTheme* t, int code);
 int  VThemeAccentCode(const char* ini);   // VestaHome.ini's screen.accent (its text); 0 - not there
-// All of it from VestaHome's folder vh (ending in '\'; "" - the built-in colours only) and the user's skin folders
-// (VHContent\Skin on \ResidentFlash, then the cards; the first found).
+// VestaHome.ini's screen.skin (its text): the chosen theme, a folder in VHContent\Skin (the user 2026-12-05: themes
+// side by side, switched in "Тема"), its user_skin.ini and pictures over the skin. false (out "") - the standard: none,
+// empty, longer than cap - 1, or not one plain folder name (no \ / :, not . or ..).
+bool VThemeName(const char* ini, wchar_t* out, int cap);
+// All of it from VestaHome's folder vh (ending in '\'; "" - the built-in colours only): Skin\skin.ini, the chosen
+// theme's VHContent\Skin\<name>\user_skin.ini (its accent is the skin's own, as Марс), then VHContent\Skin\user_skin.ini
+// (the card's, then the partition's over it).
 void VThemeLoad(VTheme* t, const wchar_t* vh);
 // VestaHome's folder: \ResidentFlash\VestaHome\, \SDMMC\VestaHome\ (as its stub looks), the PC: VestaHome\ beside
 // this exe. false - none (out "").
