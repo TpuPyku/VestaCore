@@ -171,6 +171,8 @@ static void Pids()
     Check(Pid(fu, 3, 0x2F, 100), "pid 2F: the fuel, %");
     Check(Pid(in, 3, 0x0F, 50), "pid 0F: the intake, minus 40");
     Check(Pid(co, 3, 0x05, 90), "pid 05: the coolant, minus 40");
+    static const unsigned char am[3] = { 0x41, 0x46, 0x1E };
+    Check(Pid(am, 3, 0x46, -10), "pid 46: outside, minus 40");
     Check(Pid(rp, 4, 0x0C, 1726), "pid 0C: the revs, a quarter");
     Check(Pid(sp, 3, 0x0D, 60), "pid 0D: the speed");
     Check(Pid(ma, 4, 0x10, 277), "pid 10: the air flow, g/s x 100");
