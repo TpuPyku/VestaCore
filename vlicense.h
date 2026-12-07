@@ -59,5 +59,8 @@ int LicenseFileValid(const wchar_t* path, const wchar_t* id, bool* found);
 int LicenseUnitLevel(wchar_t* id);
 // The key's path beside a program (MAX_PATH of room): its folder + "VestaLicense.key".
 void LicenseKeyBeside(const wchar_t* program, wchar_t* path);
+// An add-on's screens declared again after LicenseUnitLevel anew: the level or the ID changed (the user 2026-12-07:
+// no key, the ID came a few seconds after the start - the screen kept "ещё не известен")
+bool LicenseShowAnew(int levelBefore, int levelNow, const wchar_t* idBefore, const wchar_t* idNow);
 
 #endif

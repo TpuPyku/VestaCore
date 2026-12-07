@@ -174,6 +174,11 @@ int LicenseUnitLevel(wchar_t* id)
     return home > own ? home : own;
 }
 
+bool LicenseShowAnew(int levelBefore, int levelNow, const wchar_t* idBefore, const wchar_t* idNow)
+{
+    return levelBefore != levelNow || wcscmp(idBefore, idNow) != 0;
+}
+
 #ifdef UNDER_CE
 extern "C" BOOL KernelIoControl(DWORD code, LPVOID in, DWORD inSize, LPVOID out, DWORD outSize, LPDWORD ret);
 

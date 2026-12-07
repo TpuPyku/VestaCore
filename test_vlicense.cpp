@@ -274,9 +274,21 @@ static void TestUnitLevel()   // this unit's level: the keys in VestaHome's fold
     Check(!wcscmp(path, L"VestaLicense.key"), "a program with no folder: the key's name alone");
 }
 
+static void TestShowAnew()   // an add-on's screen declared again (the user 2026-12-07: the ID came, the screen kept "ещё не известен")
+{
+    Check(LicenseShowAnew(LICENSE_NONE, LICENSE_COAUTHOR, L"", L"VH-ABCDE-FGH12"), "unlocked: anew");
+    Check(LicenseShowAnew(LICENSE_COAUTHOR, LICENSE_NONE, L"VH-ABCDE-FGH12", L"VH-ABCDE-FGH12"), "locked: anew");
+    Check(LicenseShowAnew(LICENSE_NONE, LICENSE_NONE, L"", L"VH-ABCDE-FGH12"), "no key, the ID came: anew (shown)");
+    Check(LicenseShowAnew(LICENSE_SUPPORTER, LICENSE_SUPPORTER, L"", L"VH-ABCDE-FGH12"),
+          "a lower key, the ID came: anew");
+    Check(!LicenseShowAnew(LICENSE_NONE, LICENSE_NONE, L"VH-ABCDE-FGH12", L"VH-ABCDE-FGH12"), "nothing changed: not");
+    Check(!LicenseShowAnew(LICENSE_NONE, LICENSE_NONE, L"", L""), "no ID still: not");
+}
+
 int main()
 {
     LicenseMachineRing(L"VestaMCUtest0");   // (never the running VestaHomePC's demo ring)
+    TestShowAnew();
     TestMachine();
     TestId();
     TestFile();
