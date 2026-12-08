@@ -29,7 +29,16 @@ bool VLogPathAt(const wchar_t* dir, const wchar_t* prog, wchar_t* path, const SY
 // prog's log of the highest boot's number in dir into path (MAX_PATH; the installer's status, a report); false - none
 bool VLogLatest(const wchar_t* dir, const wchar_t* prog, wchar_t* path);
 
+// A line appended to prog's log in dir (VLogPath): "DD.MM HH:MM:SS text" in UTF-8, CR LF. The file would pass
+// capBytes: it moved to its .old.log first (the one there replaced), begun again. false - no folder (no log).
+// The caller checks the logs' switch (\SDMMC\VestaLogs.on) and takes dir from LogDir.
+bool VLogAppend(const wchar_t* dir, const wchar_t* prog, const wchar_t* text, DWORD capBytes);
+
 // ---- the pure parts (test_vlogfile.cpp)
+
+// The line VLogAppend writes, at the time t, into out (cap bytes with the NUL; the text cut at a whole letter to fit):
+// its length; 0 - no room for the time and CR LF
+int VLogLineText(char* out, int cap, const SYSTEMTIME* t, const wchar_t* text);
 
 bool VLogDayKnown(const SYSTEMTIME* t);   // the clock is real (the unit boots at 2005)
 

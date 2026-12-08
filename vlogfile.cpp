@@ -361,3 +361,70 @@ bool VLogLatest(const wchar_t* dir, const wchar_t* prog, wchar_t* path)
     path[MAX_PATH - 1] = 0;
     return true;
 }
+
+static int Utf8(unsigned c, char* p)   // one letter (the BMP's) in UTF-8 into p: its bytes
+{
+    if (c < 0x80) {
+        p[0] = (char)c;
+        return 1;
+    }
+    if (c < 0x800) {
+        p[0] = (char)(0xC0 | c >> 6);
+        p[1] = (char)(0x80 | (c & 0x3F));
+        return 2;
+    }
+    p[0] = (char)(0xE0 | c >> 12);
+    p[1] = (char)(0x80 | (c >> 6 & 0x3F));
+    p[2] = (char)(0x80 | (c & 0x3F));
+    return 3;
+}
+
+int VLogLineText(char* out, int cap, const SYSTEMTIME* t, const wchar_t* text)
+{
+    out[0] = 0;
+    if (cap < 18)   // (the time's 15, CR LF, the NUL)
+        return 0;
+    int n = _snprintf(out, cap, "%02d.%02d %02d:%02d:%02d ", t->wDay, t->wMonth, t->wHour, t->wMinute, t->wSecond);
+    char u[3];
+    for (int k; *text && n + (k = Utf8(*text, u)) + 3 <= cap; text++, n += k)
+        memcpy(out + n, u, k);
+    memcpy(out + n, "\r\n", 3);
+    return n + 2;
+}
+
+static void Rotate(const wchar_t* path)   // the log to its .old.log (the one there replaced)
+{
+    wchar_t old[MAX_PATH + 8];
+    wcscpy(old, path);
+    wcscpy(old + wcslen(old) - 4, L".old.log");
+    DeleteFile(old);
+    MoveFile(path, old);
+}
+
+static HANDLE OpenLog(const wchar_t* path)
+{
+    return CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, OPEN_ALWAYS, 0, NULL);
+}
+
+bool VLogAppend(const wchar_t* dir, const wchar_t* prog, const wchar_t* text, DWORD capBytes)
+{
+    wchar_t path[MAX_PATH];
+    if (!VLogPath(dir, prog, path))
+        return false;
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    char line[1024];
+    int n = VLogLineText(line, sizeof(line), &t, text);
+    HANDLE f = OpenLog(path);
+    DWORD size = GetFileSize(f, NULL);   // (not opened: 0xFFFFFFFF - the write below fails)
+    if (size != 0xFFFFFFFF && size + n > capBytes) {
+        CloseHandle(f);
+        Rotate(path);
+        f = OpenLog(path);
+    }
+    DWORD put = 0;
+    SetFilePointer(f, 0, NULL, FILE_END);
+    WriteFile(f, line, n, &put, NULL);
+    CloseHandle(f);
+    return put == (DWORD)n;   // (not opened: nothing put)
+}

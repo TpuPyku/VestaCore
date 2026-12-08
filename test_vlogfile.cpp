@@ -185,6 +185,55 @@ static void Clean()
     }
 }
 
+static long FileSize(const wchar_t* name)
+{
+    wchar_t p[MAX_PATH];
+    _snwprintf(p, MAX_PATH, L"%s%s", s_dir, name);
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    return GetFileAttributesExW(p, GetFileExInfoStandard, &a) ? (long)a.nFileSizeLow : -1;
+}
+
+static void TestLine()
+{
+    SYSTEMTIME t = Day(2026, 12, 8);
+    t.wHour = 9;
+    t.wMinute = 5;
+    t.wSecond = 7;
+    char out[64];
+    int n = VLogLineText(out, sizeof(out), &t, L"obd: \x0442\x0435\x0441\x0442");
+    Check(n == (int)strlen(out) && !strcmp(out, "08.12 09:05:07 obd: \xd1\x82\xd0\xb5\xd1\x81\xd1\x82\r\n"),
+          "line: the day, the time, the text in UTF-8, CR LF");
+    n = VLogLineText(out, 24, &t, L"abcdefghijklmnop");
+    Check(n == 23 && !strcmp(out, "08.12 09:05:07 abcdef\r\n"), "line: cut to its room (the NUL too), still ended by CR LF");
+    n = VLogLineText(out, 24, &t, L"abcde\x0442");
+    Check(n == 22 && !strcmp(out, "08.12 09:05:07 abcde\r\n"), "line: never a letter cut in half");
+    Check(VLogLineText(out, 17, &t, L"x") == 0 && !out[0], "line: no room for the time - nothing");
+    Check(VLogLineText(out, 18, &t, L"x") == 17 && !strcmp(out, "08.12 09:05:07 \r\n"), "line: room for the time only - no text");
+    n = VLogLineText(out, sizeof(out), &t, L"\x007f\x0080\x07ff\x0800\x2192\xffff");
+    Check(n == 15 + 1 + 2 + 2 + 3 + 3 + 3 + 2 &&
+          !memcmp(out + 15, "\x7f\xc2\x80\xdf\xbf\xe0\xa0\x80\xe2\x86\x92\xef\xbf\xbf\r\n", 16),
+          "line: UTF-8 at the edges of its 1, 2, 3 bytes");
+}
+
+static void TestAppend()
+{
+    Clean();
+    wchar_t path[MAX_PATH];
+    Check(VLogAppend(s_dir, L"App", L"one", 1000) && VLogAppend(s_dir, L"App", L"two", 1000) &&
+          VLogPath(s_dir, L"App", path) && wcsstr(path, L"App_") != NULL,
+          "append: lines into the program's log of this boot");
+    const wchar_t* name = wcsrchr(path, L'\\') + 1;
+    Check(FileSize(name) == 2 * (15 + 3 + 2), "append: both lines there");
+    wchar_t old[MAX_PATH];
+    wcscpy(old, name);
+    wcscpy(old + wcslen(old) - 4, L".old.log");
+    Check(VLogAppend(s_dir, L"App", L"three", 43) && FileSize(name) == 15 + 5 + 2 && FileSize(old) == 40,
+          "append: past its cap - the file to .old.log, begun again");
+    Check(VLogAppend(s_dir, L"App", L"four", 43) && FileSize(name) == 15 + 5 + 2 + 15 + 4 + 2 && FileSize(old) == 40,
+          "append: exactly at the cap - appended");
+    Check(!VLogAppend(L"", L"App", L"x", 1000), "append: no folder - no log");
+}
+
 static void TestFiles()
 {
     wchar_t tmp[MAX_PATH], path[MAX_PATH], nodir[MAX_PATH];
@@ -267,6 +316,7 @@ static void TestFiles()
           "files: no folder's name, a name too long - no log");
     Check(VLogPath(s_dir, L"Fifth", path) && wcsstr(path, L"Fifth_0310_") != NULL,
           "files: VLogPath - the PC's clock (real)");
+    TestAppend();
     Clean();
     RemoveDirectoryW(s_dir);
 }
@@ -274,6 +324,7 @@ static void TestFiles()
 int main()
 {
     TestPure();
+    TestLine();
     TestStep();
     TestFiles();
     printf("%d checks, %d failed\n", s_checks, s_failed);
