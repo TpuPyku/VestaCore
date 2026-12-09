@@ -260,6 +260,35 @@ static void TestPath()   // a license file read from its path (VestaHome's folde
     Check(!LicenseFileValid(path, L"VH-ABCDE-FGH12", NULL), "no file, no `found` asked: not valid");
 }
 
+// The key bot's licenses (VestaKeyBot 2026-12-09: signed on the author's home server with its own key, kLicenseBotPub;
+// these two signed there for the made-up ID): valid licenses, never the author's signature (the installer's, vupdate)
+static const char kBot2[] = "VestaHome support license\nid=VH-ABCDE-FGH12\nlevel=2\n"
+                            "sig=tVfMCSI2ESeg8UQBKQuJepT3dS3hxw7f5FoSx5PuTk0LJ8K/mabWNwUrCMMoPhSTnH2URRxl4OfEdMcbtDr1Yw==\n";
+static const char kBot1[] = "VestaHome support license\nid=VH-ABCDE-FGH12\n"
+                            "sig=niIkeaasw1BBpKun+JRyzy69wsBo21CwEHRe5LPxHQK58hcjIprZfMHNPWAQRA+JaF/Twcx2aYLY/bJ38fS9gw==\n";
+
+static void TestBotKey()
+{
+    Check(LicenseValid(kBot2, (int)strlen(kBot2), L"VH-ABCDE-FGH12") == LICENSE_COAUTHOR, "the bot's co-author key: valid");
+    Check(LicenseValid(kBot1, (int)strlen(kBot1), L"VH-ABCDE-FGH12") == LICENSE_SUPPORTER, "the bot's subscriber key: valid");
+    Check(!LicenseValid(kBot2, (int)strlen(kBot2), L"VH-ABCDE-FGH13"), "the bot's key on another unit: not valid");
+    Check(!Level(kBot2), "the bot's key under another key (the test one): not valid");
+    const char* sig = strstr(kBot2, "sig=") + 4;
+    Check(!LicenseSigned(sig, 88, "VestaHome support 2|VH-ABCDE-FGH12", 34, NULL, 0),
+          "the author's signature (NULL - the installer's, the update's): the bot's key never taken");
+    wchar_t dir[MAX_PATH], path[MAX_PATH];
+    GetTempPathW(MAX_PATH, dir);
+    _snwprintf(path, MAX_PATH, L"%svlicense_bot.key", dir);
+    HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    DWORD put;
+    WriteFile(f, kBot2, (DWORD)strlen(kBot2), &put, NULL);
+    CloseHandle(f);
+    bool found = false;
+    Check(LicenseFileValid(path, L"VH-ABCDE-FGH12", &found) == LICENSE_COAUTHOR && found, "the bot's key file: valid");
+    Check(!LicenseFileValid(path, L"VH-ABCDE-FGH13", &found) && found, "the bot's key file, another unit: not valid");
+    DeleteFileW(path);
+}
+
 static void TestUnitLevel()   // this unit's level: the keys in VestaHome's folder and beside the program
 {
     wchar_t id[LICENSE_ID_LEN], same[LICENSE_ID_LEN];
@@ -295,6 +324,7 @@ int main()
     TestLevels();
     TestUnit();
     TestPath();
+    TestBotKey();
     TestUnitLevel();
     printf("test_vlicense: %d checks, %d failed\n", s_checks, s_failed);
     return s_failed;

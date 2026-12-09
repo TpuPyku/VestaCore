@@ -7,6 +7,7 @@
 #include <bearssl.h>
 
 #include "vlicense_key.inc"
+#include "vlicense_bot.inc"   // (the key bot's, 2026-12-09: licenses only - LicenseSigned's NULL stays the author's)
 
 static const char kAlphabet[] = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";   // (no I, L, O, U: as make_license.py)
 
@@ -132,7 +133,8 @@ int LicenseVerify(const char* text, int len, const wchar_t* id, const unsigned c
 
 int LicenseValid(const char* text, int len, const wchar_t* id)
 {
-    return LicenseVerify(text, len, id, kLicensePub, sizeof(kLicensePub));
+    int level = LicenseVerify(text, len, id, kLicensePub, sizeof(kLicensePub));
+    return level ? level : LicenseVerify(text, len, id, kLicenseBotPub, sizeof(kLicenseBotPub));
 }
 
 int LicenseFileVerify(const wchar_t* path, const wchar_t* id, const unsigned char* pub, int publen, bool* found)
@@ -151,7 +153,8 @@ int LicenseFileVerify(const wchar_t* path, const wchar_t* id, const unsigned cha
 
 int LicenseFileValid(const wchar_t* path, const wchar_t* id, bool* found)
 {
-    return LicenseFileVerify(path, id, kLicensePub, sizeof(kLicensePub), found);
+    int level = LicenseFileVerify(path, id, kLicensePub, sizeof(kLicensePub), found);
+    return level ? level : LicenseFileVerify(path, id, kLicenseBotPub, sizeof(kLicenseBotPub), NULL);
 }
 
 void LicenseKeyBeside(const wchar_t* program, wchar_t* path)
