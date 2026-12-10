@@ -16,8 +16,10 @@
 enum { kVCan3FreshMs = 5000 };   // a state older than that: nobody reads COM3 now
 
 // Open COM3 now? The panel installed (its exe there) and not running, the unit up a minute at least (the panel
-// starts in it), and no program of ours reading it already (the canrec bridge's rule, 2026-11-28).
-bool VCan3OwnWanted(bool panelExe, bool panelRuns, DWORD upMs, bool comRead);
+// starts in it), and no program of ours reading it already (the canrec bridge's rule, 2026-11-28). panelOff: the panel
+// off at this boot (VestaHome's "CAN-панель при запуске" off - the loader never starts it): at once, no minute to wait
+// (the user 2026-12-10).
+bool VCan3OwnWanted(bool panelExe, bool panelRuns, DWORD upMs, bool comRead, bool panelOff = false);
 
 // COM3's owner among our programs: the mutex taken (NULL - another program has it); dropped when the port is let go.
 HANDLE VCan3OwnerTake();

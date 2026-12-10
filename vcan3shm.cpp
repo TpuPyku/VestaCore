@@ -2,9 +2,9 @@
 #include "vcan3shm.h"
 #include <string.h>
 
-bool VCan3OwnWanted(bool panelExe, bool panelRuns, DWORD upMs, bool comRead)
+bool VCan3OwnWanted(bool panelExe, bool panelRuns, DWORD upMs, bool comRead, bool panelOff)
 {
-    return panelExe && !panelRuns && upMs >= 60000 && !comRead;
+    return panelExe && !panelRuns && (panelOff || upMs >= 60000) && !comRead;
 }
 
 HANDLE VCan3OwnerTake()

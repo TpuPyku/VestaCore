@@ -21,6 +21,12 @@ static void Wanted()
     Check(!VCan3OwnWanted(true, true, 60000, false), "not: the panel runs - COM3 is its");
     Check(!VCan3OwnWanted(true, false, 59999, false), "not: the first minute - the panel may still start");
     Check(!VCan3OwnWanted(true, false, 60000, true), "not: read already");
+    // (the user 2026-12-10: the CAN data 10-20 s after the boot - the panel off by the switch, the loader never starts
+    // it: no minute to wait)
+    Check(VCan3OwnWanted(true, false, 0, false, true), "wanted at once: the panel off at this boot");
+    Check(!VCan3OwnWanted(true, true, 0, false, true), "not: off at the boot, yet it runs - COM3 is its");
+    Check(!VCan3OwnWanted(true, false, 0, true, true), "not: off at the boot, read already");
+    Check(!VCan3OwnWanted(false, false, 0, false, true), "not: off at the boot, no panel installed");
 }
 
 static volatile LONG s_other;   // the other thread's take: 1 got it, -1 not
