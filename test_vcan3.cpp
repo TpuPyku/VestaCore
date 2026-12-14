@@ -395,12 +395,30 @@ static void TestFeedEx()
     Check(s_diagN == 2 && c.frames == 4, "feed: no callback, the 0x7xx one only counted");
 }
 
+static void TestFeedAll()
+{
+    VCan3 c;
+    VCan3Init(&c);
+    unsigned char s[16 * 3], d[8] = { 0x03, 0x43, 0x01, 0x33, 0, 0, 0, 0 }, r[8] = { 0x50, 0, 0, 0, 0, 0, 0, 0 };
+    Make(s, 7, 0xe8, d);
+    Make(s + 16, 1, 0x86, r);
+    Make(s + 32, 2, 0x9a, d);
+    s[47] ^= 1;   // the last one's sum wrong
+    s_diagN = 0;
+    int ctx = 0;
+    int n = VCan3FeedAll(&c, s, sizeof(s), OnDiag, &ctx);
+    Check(n == 2 && s_diagN == 2 && s_diagCtx == &ctx, "feed all: every valid frame given, any type");
+    Check(!memcmp(s_diagLast, s + 16, 16), "feed all: the last valid one as it came");
+    Check(c.hasRpm && c.rpm == (0x5000 >> 3), "feed all: decoded too");
+}
+
 int main()
 {
     TestValid();
     TestFields();
     TestFeed();
     TestFeedEx();
+    TestFeedAll();
     TestReal();
     TestReal6();
     TestNmea();

@@ -131,7 +131,8 @@ int VCan3Feed(VCan3* c, const unsigned char* p, int n)
     return VCan3FeedEx(c, p, n, NULL, NULL);
 }
 
-int VCan3FeedEx(VCan3* c, const unsigned char* p, int n, void (*diag)(void* ctx, const unsigned char* f), void* ctx)
+static int Feed(VCan3* c, const unsigned char* p, int n, void (*fn)(void* ctx, const unsigned char* f), void* ctx,
+                bool all)
 {
     int found = 0;
     for (int i = 0; i < n; i++) {
@@ -140,8 +141,8 @@ int VCan3FeedEx(VCan3* c, const unsigned char* p, int n, void (*diag)(void* ctx,
             continue;
         if (VCan3Valid(c->win)) {
             VCan3Frame(c, c->win);
-            if (diag && c->win[4] == 7)
-                diag(ctx, c->win);
+            if (fn && (all || c->win[4] == 7))
+                fn(ctx, c->win);
             c->frames++;
             found++;
             c->have = 0;
@@ -152,6 +153,16 @@ int VCan3FeedEx(VCan3* c, const unsigned char* p, int n, void (*diag)(void* ctx,
         }
     }
     return found;
+}
+
+int VCan3FeedEx(VCan3* c, const unsigned char* p, int n, void (*diag)(void* ctx, const unsigned char* f), void* ctx)
+{
+    return Feed(c, p, n, diag, ctx, false);
+}
+
+int VCan3FeedAll(VCan3* c, const unsigned char* p, int n, void (*each)(void* ctx, const unsigned char* f), void* ctx)
+{
+    return Feed(c, p, n, each, ctx, true);
 }
 
 bool VCan3Nmea(char* out, int cap, const char* body)
