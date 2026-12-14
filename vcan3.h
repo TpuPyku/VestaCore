@@ -38,7 +38,14 @@ struct VCan3 {
     unsigned long posN;
     bool hasMove;   int  kn100, course100, day, month, year;   // type 4 0xa6: knots x 100, degrees x 100, the date
     bool hasUtc;    unsigned long utcMs;                         // type 4 0xa8: ms since midnight UTC
+    // Fields added later go only here, at the end: VestaCAN3 keeps the layout up to hasVolt for the older readers
+    // (vcan3shm.h, 2026-12-14). type 6 0x9a data[1]: the on-board voltage raw, and in 0.01 V by the panel's
+    // VoltageKoef 860 (can_panel 1.3.6.1 VA 0x1ff20: koef x raw x 1e-4 V; the 0x9a handler VA 0x285dc)
+    bool hasVolt;   int  voltRaw, volt100;
 };
+
+enum { kVCan3VoltKoef = 860 };
+int  VCan3Volt100(int raw, int koef);              // the voltage in 0.01 V: raw x koef x 1e-4 V, rounded
 
 void VCan3Init(VCan3* c);
 bool VCan3Valid(const unsigned char* f);           // 16 bytes: the zero head and the sum

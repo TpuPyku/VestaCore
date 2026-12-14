@@ -7,6 +7,7 @@
 #define VCAN3SHM_H
 
 #include <windows.h>
+#include <stddef.h>
 #include "vcan3.h"
 
 #define VCAN3_MUTEX  L"VestaCOM3_Owner"
@@ -36,7 +37,16 @@ bool VCan3Wanted();        // the others: VestaHome wants it now
 // handle goes a little later); INVALID_HANDLE_VALUE - it did not open.
 HANDLE VCan3PortOpen(int tries);
 
-// The owner: the decoded state out to the others (the mapping made at the first call); false - no shared memory.
+// The shared memory, two mappings (2026-12-14, the voltage: VestaHome and VestaTrip of different versions together):
+// VestaCAN3 - seq, tick and VCan3 up to hasVolt (kVCan3OldSize bytes: the layout the older readers map, never
+// changed); VestaCAN3x - seq, tick, size and the whole VCan3 (kVCan3ShmXSize fixed, room for fields to come: size -
+// its writer's sizeof). The owner writes both; a reader takes the new one, or the old one (the later fields zero)
+// when only an older writer puts it.
+#define VCAN3_SHMX   L"VestaCAN3x"
+enum { kVCan3ShmXSize = 1024, kVCan3ShmLagMs = 1000 };
+#define kVCan3OldSize ((DWORD)offsetof(VCan3, hasVolt))
+
+// The owner: the decoded state out to the others (the mappings made at the first call); false - no shared memory.
 bool VCan3ShmPut(const VCan3* c);
 // The others: the last state and its age (ms); false - none put since the unit started (or being written: next time).
 bool VCan3ShmGet(VCan3* out, DWORD* ageMs);

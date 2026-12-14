@@ -115,7 +115,16 @@ static void Type6(VCan3* c, int, int code, const unsigned char* d)   // the trip
         c->hasClima = true;
         c->climaT = d[1];
         c->fan = d[3] >> 4;
+    } else if (code == 0x9a) {
+        c->hasVolt = true;
+        c->voltRaw = d[1];
+        c->volt100 = VCan3Volt100(d[1], kVCan3VoltKoef);
     }
+}
+
+int VCan3Volt100(int raw, int koef)
+{
+    return (raw * koef + 50) / 100;
 }
 
 void VCan3Frame(VCan3* c, const unsigned char* f)

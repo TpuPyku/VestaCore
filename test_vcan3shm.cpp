@@ -76,6 +76,60 @@ static void Shared()
     Check(age < 1000, "shared: its age - just now");
 }
 
+// The older programs' mapping, as they have it (VestaHome, VestaTrip before 2026-12-14): seq, tick, VCan3 of then
+struct OldShm {
+    volatile LONG seq;
+    DWORD         tick;
+    unsigned char c[196];
+};
+
+static OldShm* OldMap()
+{
+    HANDLE m = CreateFileMapping(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, sizeof(OldShm), VCAN3_SHM);
+    return m ? (OldShm*)MapViewOfFile(m, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(OldShm)) : NULL;
+}
+
+static void Versions()
+{
+    Check(kVCan3OldSize == 196, "versions: the old layout's size - VCan3 up to hasVolt, as before the voltage");
+    VCan3 c, got;
+    DWORD age = 0;
+    VCan3Init(&c);
+    c.hasRpm = true;
+    c.rpm = 800;
+    c.hasVolt = true;
+    c.voltRaw = 160;
+    c.volt100 = 1376;
+    Check(VCan3ShmPut(&c) && VCan3ShmGet(&got, &age), "versions: put, got");
+    Check(got.hasVolt && got.volt100 == 1376 && got.voltRaw == 160 && got.rpm == 800, "versions: the voltage too");
+    OldShm* o = OldMap();
+    VCan3 seen;
+    memcpy(&seen, o->c, sizeof(o->c));
+    Check(o && !(o->seq & 1) && seen.hasRpm && seen.rpm == 800, "versions: an older reader - its fields in the old one");
+    HANDLE m = CreateFileMapping(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, kVCan3ShmXSize, VCAN3_SHMX);
+    DWORD* x = m ? (DWORD*)MapViewOfFile(m, FILE_MAP_ALL_ACCESS, 0, 0, kVCan3ShmXSize) : NULL;
+    Check(x && x[2] == sizeof(VCan3), "versions: the new one - its writer's size");
+    Check(x && !memcmp(x + 3, &c, sizeof(c)), "versions: the new one - the state after seq, tick, size");
+    // an older writer since (the old one only, 2 s later): taken, no voltage
+    o->seq++;
+    seen.rpm = 900;
+    memcpy(o->c, &seen, sizeof(o->c));
+    o->tick += 2000;
+    o->seq++;
+    Check(VCan3ShmGet(&got, &age) && got.rpm == 900 && !got.hasVolt, "versions: an older writer - the old one");
+    o->tick -= 1000;   // (the same tick give or take a look: the new one)
+    Check(VCan3ShmGet(&got, &age) && got.rpm == 800 && got.hasVolt, "versions: 1 s apart - still the new one");
+    x[2] = kVCan3OldSize - 1;   // (a size not even the old layout's: not read)
+    Check(VCan3ShmGet(&got, &age) && got.rpm == 900, "versions: a broken size - the old one");
+    o->seq = 0;
+    Check(!VCan3ShmGet(&got, &age), "versions: a broken size, no old one - none");
+    x[2] = kVCan3OldSize;   // (a writer of the old layout's size in the new one: the later fields zero)
+    Check(VCan3ShmGet(&got, &age) && got.rpm == 800 && !got.hasVolt, "versions: a smaller writer - its fields only");
+    x[0]++;
+    Check(!VCan3ShmGet(&got, &age), "versions: being written, no old one - none");
+    x[0]++;
+}
+
 static volatile LONG s_dropAfter;   // the other thread holds it that long, then drops it
 
 static DWORD WINAPI HoldsThenDrops(LPVOID)
@@ -116,6 +170,7 @@ static void Want()
 int main()
 {
     Shared();   // (first: "nothing put yet")
+    Versions();
     Wanted();
     Owner();
     Waits();

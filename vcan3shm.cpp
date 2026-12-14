@@ -83,46 +83,92 @@ HANDLE VCan3PortOpen(int tries)
     return INVALID_HANDLE_VALUE;
 }
 
-// The shared state: seq odd while it is written (one writer, the owner), 0 - never written; tick - GetTickCount then
+// The shared state: seq odd while it is written (one writer, the owner), 0 - never written; tick - GetTickCount then;
+// size - the state's bytes (the old mapping: kVCan3OldSize always; the new one: its writer's sizeof(VCan3))
 struct VCan3Shm {
     volatile LONG seq;
     DWORD         tick;
-    VCan3         c;
+    DWORD         size;   // (the new mapping only: the old one is seq, tick, the state)
 };
 
-static VCan3Shm* Shm()   // made at the first use, kept (CE has no OpenFileMapping: the same name gives the same one)
+static VCan3Shm* Map(const wchar_t* name, DWORD bytes)   // (CE has no OpenFileMapping: the same name, the same one)
 {
-    static VCan3Shm* s_shm;
-    if (!s_shm) {
-        HANDLE m = CreateFileMapping(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, sizeof(VCan3Shm), VCAN3_SHM);
-        if (m)
-            s_shm = (VCan3Shm*)MapViewOfFile(m, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(VCan3Shm));
-    }
-    return s_shm;
+    HANDLE m = CreateFileMapping(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, bytes, name);
+    return m ? (VCan3Shm*)MapViewOfFile(m, FILE_MAP_ALL_ACCESS, 0, 0, bytes) : NULL;
+}
+
+static VCan3Shm* Old()   // made at the first use, kept
+{
+    static VCan3Shm* s_old;
+    if (!s_old)
+        s_old = Map(VCAN3_SHM, 8 + kVCan3OldSize);
+    return s_old;
+}
+
+static VCan3Shm* New()
+{
+    static VCan3Shm* s_new;
+    if (!s_new)
+        s_new = Map(VCAN3_SHMX, kVCan3ShmXSize);
+    return s_new;
+}
+
+static unsigned char* State(VCan3Shm* s, bool isNew)
+{
+    return (unsigned char*)s + (isNew ? 12 : 8);
+}
+
+static void Write(VCan3Shm* s, bool isNew, const VCan3* c, DWORD tick)
+{
+    InterlockedIncrement((LONG*)&s->seq);
+    memcpy(State(s, isNew), c, isNew ? sizeof(VCan3) : kVCan3OldSize);
+    if (isNew)
+        s->size = sizeof(VCan3);
+    s->tick = tick;
+    InterlockedIncrement((LONG*)&s->seq);
 }
 
 bool VCan3ShmPut(const VCan3* c)
 {
-    VCan3Shm* s = Shm();
-    if (!s)
+    VCan3Shm* o = Old();
+    VCan3Shm* n = New();
+    if (!o || !n)
         return false;
-    InterlockedIncrement((LONG*)&s->seq);
-    s->c = *c;
-    s->tick = GetTickCount();
-    InterlockedIncrement((LONG*)&s->seq);
+    DWORD tick = GetTickCount();
+    Write(o, false, c, tick);
+    Write(n, true, c, tick);
     return true;
 }
 
-bool VCan3ShmGet(VCan3* out, DWORD* ageMs)   // (one look: being written or changed meanwhile - the next look)
+// One look (being written or changed meanwhile - none): the state into out, the fields it lacks zero
+static bool Look(VCan3Shm* s, bool isNew, VCan3* out, DWORD* tick)
 {
-    VCan3Shm* s = Shm();
     LONG a = s ? s->seq : 0;
     if (!a || (a & 1))
         return false;
-    *out = s->c;
-    DWORD tick = s->tick;
-    if (s->seq != a)
+    DWORD size = isNew ? s->size : kVCan3OldSize;
+    if (size < kVCan3OldSize)
         return false;
-    *ageMs = GetTickCount() - tick;
+    memset(out, 0, sizeof(*out));
+    memcpy(out, State(s, isNew), size < sizeof(VCan3) ? size : sizeof(VCan3));
+    *tick = s->tick;
+    return s->seq == a;
+}
+
+bool VCan3ShmGet(VCan3* out, DWORD* ageMs)
+{
+    VCan3 old;
+    DWORD to = 0, tn = 0;
+    bool hasOld = Look(Old(), false, &old, &to);
+    bool hasNew = Look(New(), true, out, &tn);
+    // the new one, unless an older writer (VestaHome or VestaTrip before 2026-12-14) puts the old one since: the
+    // new one then left behind by a writer gone (both written at once - the same tick; 1 s for a look between them)
+    if (hasOld && (!hasNew || (long)(to - tn) > kVCan3ShmLagMs)) {
+        *out = old;
+        tn = to;
+    } else if (!hasNew) {
+        return false;
+    }
+    *ageMs = GetTickCount() - tn;
     return true;
 }

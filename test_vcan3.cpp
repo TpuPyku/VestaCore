@@ -146,6 +146,10 @@ static void TestFields()
     Make(f, 6, 0x99, cl);
     VCan3Frame(&c, f);
     Check(c.hasClima && c.climaT == 0x2C && c.fan == 5, "0x99: the climate's temperature d1, the fan d3 >> 4");
+    unsigned char vo[8] = { 0x11, 160, 0x22, 0x33, 0, 0, 0, 0 };
+    Make(f, 6, 0x9a, vo);
+    VCan3Frame(&c, f);
+    Check(c.hasVolt && c.voltRaw == 160 && c.volt100 == 1376, "0x9a: the voltage d1 x 0.086 V (13.76 V)");
     unsigned char ss[8] = { 0x80, 0x05, 0, 0, 0, 0, 0, 0 };
     Make(f, 0, 0xc6, ss);
     VCan3Frame(&c, f);
@@ -181,12 +185,20 @@ static void TestFields()
     VCan3Frame(&c, f);
     static const int other[][2] = { { 3, 0x17 }, { 6, 0x53 }, { 5, 0x46 }, { 0, 0xd7 }, { 0, 0xde }, { 0, 0x86 },
                                     { 1, 0xc6 }, { 4, 0x50 }, { 0, 0xf8 }, { 0, 0xb7 }, { 0, 0xda }, { 0, 0xfb },
-                                    { 0, 0x99 }, { 4, 0x86 } };
-    for (int i = 0; i < 14; i++) {
+                                    { 0, 0x99 }, { 4, 0x86 }, { 5, 0x9a } };
+    for (int i = 0; i < 15; i++) {
         Make(f, other[i][0], other[i][1], no);
         VCan3Frame(&c, f);
     }
     Check(!memcmp(&c, &d, sizeof(c)), "unknown codes, known codes under another type: nothing changed");
+}
+
+static void TestVolt()   // can_panel 1.3.6.1 VA 0x1ff20: VoltageKoef (860) x raw x 1e-4 V
+{
+    Check(VCan3Volt100(160, kVCan3VoltKoef) == 1376 && VCan3Volt100(160, 870) == 1392, "volt: raw x koef / 100");
+    Check(VCan3Volt100(1, 860) == 9 && VCan3Volt100(1, 840) == 8 && VCan3Volt100(0, 860) == 0, "volt: rounded");
+    Check(VCan3Volt100(255, 860) == 2193, "volt: the top");
+    Check(VCan3Volt100(7, 7) == 0 && VCan3Volt100(1, 50) == 1, "volt: half up, just below half down");
 }
 
 static void TestFeed()
@@ -416,6 +428,7 @@ int main()
 {
     TestValid();
     TestFields();
+    TestVolt();
     TestFeed();
     TestFeedEx();
     TestFeedAll();
