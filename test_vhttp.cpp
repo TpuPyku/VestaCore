@@ -45,6 +45,11 @@ static void TestPlainAndTls()
     Check(ok && st == 200, "https yastatic.net: 200");
     Check(b && !strncmp((char*)b, "/*! jQuery v3.3.1", 17), "https: the file's body");
     free(b);
+    // OSMapsCE's maps' bucket (Yandex Object Storage, 2026-12-16): TLS taken; the catalog, or none yet (404)
+    ok = Get("storage.yandexcloud.net", true, "/osmapsce-maps/maps/catalog.json", &st, &b, &len);
+    Check(ok && (st == 200 || st == 404), "https storage.yandexcloud.net: answered");
+    printf("  (the bucket's catalog: %d, %d bytes)\n", st, len);
+    free(b);
 }
 
 static void TestHeaders()
