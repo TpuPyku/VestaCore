@@ -42,7 +42,14 @@ struct VCan3 {
     // (vcan3shm.h, 2026-12-14). type 6 0x9a data[1]: the on-board voltage raw, and in 0.01 V by the panel's
     // VoltageKoef 860 (can_panel 1.3.6.1 VA 0x1ff20: koef x raw x 1e-4 V; the 0x9a handler VA 0x285dc)
     bool hasVolt;   int  voltRaw, volt100;
+    // type 2 0x9c (CAN 0x29C, the ABS's; vhcan20 2026-12-16, two drives): two wheels of one axle (which axle - not
+    // known), d0-1 the left, d2-3 the right (the outer one faster in turns, by the wheel's sign and GPS course),
+    // raw (VCan3WheelKmh100); d4-5 always FFFF; d6-7 the car's km/h x 100 (as type 5 0xd7)
+    bool hasWheels; int  wheelL, wheelR, wheelsCar100;
 };
+
+enum { kVCan3WheelK = 20603 };   // a wheel's raw = kVCan3WheelK / 10000 x the car's km/h x 100 (2.060-2.061, two drives)
+int  VCan3WheelKmh100(int raw);                    // a wheel's km/h x 100, rounded
 
 enum { kVCan3VoltKoef = 860 };
 int  VCan3Volt100(int raw, int koef);              // the voltage in 0.01 V: raw x koef x 1e-4 V, rounded

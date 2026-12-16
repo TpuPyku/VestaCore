@@ -424,10 +424,36 @@ static void TestFeedAll()
     Check(c.hasRpm && c.rpm == (0x5000 >> 3), "feed all: decoded too");
 }
 
+// type 2 0x9c (CAN 0x29C, vhcan20 2026-12-16): the left and the right wheel of one axle, the car's speed x 100
+static void TestWheels()
+{
+    VCan3 c;
+    VCan3Init(&c);
+    Check(!c.hasWheels, "wheels: init - not seen");
+    unsigned char f[16], w[8] = { 0x29, 0x2d, 0x29, 0x05, 0xff, 0xff, 0x13, 0xdc };   // (a drive's frame, 50.8 km/h)
+    Make(f, 2, 0x9c, w);
+    VCan3Frame(&c, f);
+    Check(c.hasWheels && c.wheelL == 0x292d && c.wheelR == 0x2905 && c.wheelsCar100 == 0x13dc,
+          "wheels: d0-1 the left, d2-3 the right, d6-7 the car x 100, big-endian");
+    Check(VCan3WheelKmh100(10541) == 5116 && VCan3WheelKmh100(0) == 0 && VCan3WheelKmh100(65535) == 31808,
+          "wheels: raw x 10000 / 20603 (two drives: raw = 2.0603 x the car's km/h x 100), rounded");
+    Check(VCan3WheelKmh100(20603) == 10000 && VCan3WheelKmh100(2) == 1 && VCan3WheelKmh100(1) == 0 &&
+          VCan3WheelKmh100(24) == 12,
+          "wheels: the scale's point, halves up");
+    unsigned char no[8] = { 9, 9, 9, 9, 9, 9, 9, 9 };
+    VCan3 d = c;
+    Make(f, 0, 0x9c, no);
+    VCan3Frame(&c, f);
+    Make(f, 2, 0x9d, no);
+    VCan3Frame(&c, f);
+    Check(!memcmp(&c, &d, sizeof(c)), "wheels: 0x9c under another type, 0x9d - nothing changed");
+}
+
 int main()
 {
     TestValid();
     TestFields();
+    TestWheels();
     TestVolt();
     TestFeed();
     TestFeedEx();

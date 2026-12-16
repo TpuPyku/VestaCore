@@ -58,7 +58,17 @@ static void Type012(VCan3* c, int type, int code, const unsigned char* d)   // t
     } else if (type == 2 && code == 0x17) {   // (other cars)
         c->hasSpeed = true;
         c->speed10 = (d[3] << 4 | d[4] >> 4) * 10;
+    } else if (type == 2 && code == 0x9c) {   // (the ABS's wheels: vcan3.h)
+        c->hasWheels = true;
+        c->wheelL = d[0] << 8 | d[1];
+        c->wheelR = d[2] << 8 | d[3];
+        c->wheelsCar100 = d[6] << 8 | d[7];
     }
+}
+
+int VCan3WheelKmh100(int raw)
+{
+    return (raw * 10000 + kVCan3WheelK / 2) / kVCan3WheelK;
 }
 
 static void Type3(VCan3* c, int, int code, const unsigned char* d)   // the ignition and what is open, the air outside
