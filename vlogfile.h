@@ -6,7 +6,10 @@
 // number), stepped by the first of our programs that logs in a boot. A new boot is told by the registry, which the
 // unit resets on every boot: HKEY_LOCAL_MACHINE\Software\Vesta "LogBoot" (DWORD) - none = the first one, which steps
 // boot.txt and sets it; the others take it. Under the named mutex "VestaLogBoot" (several programs start at once).
-// boot.txt lost (the card cleaned) - the count goes on past the highest number of the logs there. The PC builds: the
+// boot.txt lost (the card cleaned) - the count goes on past the highest number of the logs there. Each folder a
+// program first logs to is checked: the registry's number behind its boot.txt or logs (counted on other media, the card
+// put in later; vhcan21 2026-12-17: 0050 after 0057, an old log appended to) - the next one past the folder's, into
+// both. The PC builds: the
 // registry is not reset there - every run is a boot of its own (the number kept in the process).
 //
 // The file: <dir><prog>_<NNNN>.log (NNNN - the boot's number, at least 4 digits). The unit starts at 2005 and learns
@@ -57,7 +60,8 @@ bool VLogParse(const wchar_t* name, const wchar_t* prog, VLogName* n);
 // 0 - all kept.
 unsigned VLogKeepFrom(const unsigned* boots, int n, int keep);
 
-// The boot's number: what the registry has, else the next one (past boot.txt and the logs there), written to both.
+// The boot's number: what the registry has (not behind the folder's boot.txt and logs), else the next one past them,
+// written to both.
 struct VLogBootIo {
     void*    ctx;
     bool     (*regGet)(void* ctx, DWORD* v);

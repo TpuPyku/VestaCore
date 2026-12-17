@@ -120,8 +120,20 @@ static void TestStep()
     f.scan = 35;
     Check(Step(&f) == 42 && f.put == 42 && f.puts == 1 && f.regHas && f.reg == 42,
           "boot: the first program - boot.txt + 1, written back, into the registry");
-    f.file = 99;
+    f.file = 42;
+    f.scan = 42;
     Check(Step(&f) == 42 && f.puts == 1, "boot: the others - the registry's, boot.txt not touched");
+    f.file = 56;
+    f.scan = 57;
+    Check(Step(&f) == 58 && f.put == 58 && f.puts == 2 && f.reg == 58,
+          "boot: the registry's behind this folder (counted on other media, the card put in later; vhcan21 17.12: 0050 "
+          "after 0057, an old log appended to) - past the folder's, into both");
+    f.file = 58;
+    f.scan = 58;
+    Check(Step(&f) == 58 && f.puts == 2, "boot: then the same folder - the new one kept");
+    f.file = 3;
+    f.scan = 0;
+    Check(Step(&f) == 58 && f.puts == 2, "boot: a folder behind the registry - the registry's");
     memset(&f, 0, sizeof(f));
     f.scan = 60;
     f.file = 12;

@@ -73,10 +73,10 @@ unsigned VLogKeepFrom(const unsigned* boots, int n, int keep)
 unsigned VLogBootStep(const VLogBootIo* io)
 {
     DWORD v = 0;
-    if (io->regGet(io->ctx, &v) && v)
+    unsigned a = io->fileGet(io->ctx), b = io->scanMax(io->ctx), m = a > b ? a : b;
+    if (io->regGet(io->ctx, &v) && v && v >= m)   // (behind this folder: counted on other media - past this one's)
         return v;
-    unsigned a = io->fileGet(io->ctx), b = io->scanMax(io->ctx);
-    unsigned n = (a > b ? a : b) + 1;
+    unsigned n = m + 1;
     io->filePut(io->ctx, n);
     io->regSet(io->ctx, n);
     return n;
@@ -123,9 +123,13 @@ static void BootTxt(wchar_t* p, const wchar_t* dir)
     p[MAX_PATH - 1] = 0;
 }
 
+#ifndef UNDER_CE
+static DWORD s_pcReg;   // (the PC: the registry is not reset - a boot per run, the number kept in the process)
+#endif
+
 static bool RegGet(void*, DWORD* v)
 {
-#ifdef UNDER_CE   // (the PC: a boot per run - VLogPathAt keeps the number in the process)
+#ifdef UNDER_CE   // (the PC: s_pcReg)
     HKEY k;
     if (RegOpenKeyEx(HKEY_LOCAL_MACHINE, L"Software\\Vesta", 0, 0, &k) != ERROR_SUCCESS)
         return false;
@@ -134,8 +138,8 @@ static bool RegGet(void*, DWORD* v)
     RegCloseKey(k);
     return r == ERROR_SUCCESS && type == REG_DWORD;
 #else
-    (void)v;
-    return false;
+    *v = s_pcReg;
+    return s_pcReg != 0;
 #endif
 }
 
@@ -149,7 +153,7 @@ static void RegSet(void*, DWORD v)
     RegSetValueEx(k, L"LogBoot", 0, REG_DWORD, (const BYTE*)&v, sizeof(v));
     RegCloseKey(k);
 #else
-    (void)v;
+    s_pcReg = v;
 #endif
 }
 
@@ -253,6 +257,7 @@ static VLogSlot* SlotFor(const wchar_t* dir, const wchar_t* prog)   // a new one
     wcsncpy(s->prog, prog, 31);
     s->prog[31] = 0;
     s->dated[0] = 0;
+    s_boot = BootNumber(dir);   // (each folder checked: the card put in after the first log elsewhere)
     PruneOld(dir, prog);
     return s;
 }
@@ -312,8 +317,6 @@ bool VLogPathAt(const wchar_t* dir, const wchar_t* prog, wchar_t* path, const SY
     wchar_t d[MAX_PATH], stem[MAX_PATH];
     if (!Folder(dir, d))
         return false;
-    if (!s_boot)
-        s_boot = BootNumber(d);
     VLogSlot* s = SlotFor(d, prog);
     if (!s->dated[0] && VLogDayKnown(now))
         Date(s, now);
