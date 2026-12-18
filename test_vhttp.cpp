@@ -8,6 +8,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "vhttp.h"
+extern "C" {
+#include "bearssl.h"
+}
 
 static int s_failed, s_checks;
 
@@ -193,11 +196,27 @@ static void TestNet()   // a raw stream (MQTT): plain and TLS, waiting without b
         Check(AnswerOf(n, buf, sizeof(buf)) && !strncmp(buf, "HTTP/1.", 7), "net: TLS - written, read after waiting");
         NetClose(n);
     }
-    static const unsigned char dn[] = { 0x30, 0x0B, 0x31, 0x09, 0x30, 0x07, 0x06, 0x03, 0x55, 0x04, 0x03, 0x0C, 0x00 };
+    static unsigned char dn[] = { 0x30, 0x0B, 0x31, 0x09, 0x30, 0x07, 0x06, 0x03, 0x55, 0x04, 0x03, 0x0C, 0x00 };
     static unsigned char q[65] = { 0x04, 1, 2, 3 };   // (a root no server is signed by)
-    NetCa own = { dn, sizeof(dn), q, sizeof(q) };
+    br_x509_trust_anchor ta;
+    memset(&ta, 0, sizeof(ta));
+    ta.dn.data = dn;
+    ta.dn.len = sizeof(dn);
+    ta.flags = BR_X509_TA_CA;
+    ta.pkey.key_type = BR_KEYTYPE_EC;
+    ta.pkey.key.ec.curve = BR_EC_secp256r1;
+    ta.pkey.key.ec.q = q;
+    ta.pkey.key.ec.qlen = sizeof(q);
+    NetCa own = { &ta, 1 };
     n = NetOpen("yastatic.net", 443, true, &own, &err);
     Check(!n && err == NET_TLS, "net: TLS with the caller's own root only - a public server refused");
+    NetCa none = { &ta, 0 };
+    n = NetOpen("yastatic.net", 443, true, &none, &err);
+    Check(!n && err == NET_TLS, "net: TLS with no anchors - refused");
+    n = NetOpen("8.8.8.8", 443, true, NULL, &err);   // (dns.google: its certificate names its addresses)
+    Check(n && err == NET_OK, "net: by an IP address in the certificate's subjectAltName - opened");
+    if (n)
+        NetClose(n);
     hostent* he = gethostbyname("yastatic.net");   // a public server by its address: its name is still checked
     if (he) {
         in_addr a;

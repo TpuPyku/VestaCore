@@ -11,18 +11,31 @@ extern "C" {
 #include "bearssl.h"
 }
 #include "trust_anchors.inc"
+#include "vder.h"
 
 // HTTP/1.1 client with keep-alive, plain or TLS (BearSSL). One connection per host, a few hosts at a time (tile
 // server, traffic provider, weather), shared by the program's threads; the endless streams (internet radio) each on a
 // connection of their own.
 //
-// TLS: certificates are checked against the built-in roots (make_ta.py). The unit's clock
+// TLS: certificates are checked against the built-in roots (make_ta.py) or the caller's (NetOpen); a server by its
+// IPv4 address - that address in its certificate (vder.h: BearSSL matches DNS names only). The unit's clock
 // is reset on boot, so the validation date is the latest of: system clock, GPS date,
 // build date.
 
 static const int kConnectTimeoutSec = 10;
 static const int kReadTimeoutSec    = 15;
 static const int kMaxConns          = 3;
+
+// A server by its IPv4 address: BearSSL's chain check (no name), then the address in the server's certificate
+// (kept while it comes; bigger than ee - refused).
+struct IpX509 {
+    const br_x509_class*     vtable;
+    br_x509_minimal_context* inner;
+    unsigned char            ip[4];
+    unsigned char            ee[4096];
+    int                      len, depth;
+    bool                     cut;
+};
 
 struct NetStream {   // a socket, plain or TLS: the pool's connections, the streams, MQTT (vhttp.h)
     SOCKET                  s;
@@ -31,7 +44,7 @@ struct NetStream {   // a socket, plain or TLS: the pool's connections, the stre
     br_ssl_client_context   sc;
     br_x509_minimal_context xc;
     br_sslio_context        ioc;
-    br_x509_trust_anchor    own;   // the caller's root (NetCa)
+    IpX509                  byIp;   // (a server by its address)
     unsigned char           iobuf[BR_SSL_BUFSIZE_BIDI];
 };
 
@@ -694,17 +707,57 @@ struct HttpStream {
     int       length;      // Content-Length, -1 none
 };
 
-static void OwnAnchor(br_x509_trust_anchor* a, const NetCa* ca)
+// IpX509's BearSSL class: each call passed on to the minimal engine (inner), the server's certificate kept.
+#define IP_X509(ctx) ((IpX509*)(ctx))
+#define IP_INNER(ctx) (&IP_X509(ctx)->inner->vtable)
+
+static void IpStartChain(const br_x509_class** ctx, const char*)
 {
-    memset(a, 0, sizeof(*a));
-    a->dn.data = (unsigned char*)ca->dn;
-    a->dn.len = ca->dnLen;
-    a->flags = BR_X509_TA_CA;
-    a->pkey.key_type = BR_KEYTYPE_EC;
-    a->pkey.key.ec.curve = BR_EC_secp256r1;
-    a->pkey.key.ec.q = (unsigned char*)ca->q;
-    a->pkey.key.ec.qlen = ca->qLen;
+    IP_X509(ctx)->len = IP_X509(ctx)->depth = 0;
+    IP_X509(ctx)->cut = false;
+    (*IP_INNER(ctx))->start_chain(IP_INNER(ctx), NULL);
 }
+
+static void IpStartCert(const br_x509_class** ctx, uint32_t length)
+{
+    (*IP_INNER(ctx))->start_cert(IP_INNER(ctx), length);
+}
+
+static void IpAppend(const br_x509_class** ctx, const unsigned char* buf, size_t len)
+{
+    IpX509* x = IP_X509(ctx);
+    if (!x->depth && len > sizeof(x->ee) - x->len)
+        x->cut = true;
+    else if (!x->depth) {
+        memcpy(x->ee + x->len, buf, len);
+        x->len += (int)len;
+    }
+    (*IP_INNER(ctx))->append(IP_INNER(ctx), buf, len);
+}
+
+static void IpEndCert(const br_x509_class** ctx)
+{
+    IP_X509(ctx)->depth++;
+    (*IP_INNER(ctx))->end_cert(IP_INNER(ctx));
+}
+
+static unsigned IpEndChain(const br_x509_class** ctx)
+{
+    IpX509* x = IP_X509(ctx);
+    unsigned r = (*IP_INNER(ctx))->end_chain(IP_INNER(ctx));
+    if (!r && (x->cut || !VDerSanHasIp(x->ee, x->len, x->ip, 4)))
+        r = BR_ERR_X509_BAD_SERVER_NAME;
+    return r;
+}
+
+static const br_x509_pkey* IpGetPkey(const br_x509_class* const* ctx, unsigned* usages)
+{
+    return (*IP_INNER(ctx))->get_pkey(IP_INNER(ctx), usages);
+}
+
+static const br_x509_class kIpX509 = {
+    sizeof(IpX509), IpStartChain, IpStartCert, IpAppend, IpEndCert, IpEndChain, IpGetPkey
+};
 
 // The socket, and TLS set up (its handshake comes with the first write or read).
 static int NetStart(NetStream* n, const char* host, int port, bool tls, const NetCa* ca)
@@ -720,9 +773,8 @@ static int NetStart(NetStream* n, const char* host, int port, bool tls, const Ne
     const br_x509_trust_anchor* tas = s_tas;
     size_t count = TA_COUNT;
     if (ca) {
-        OwnAnchor(&n->own, ca);
-        tas = &n->own;
-        count = 1;
+        tas = (const br_x509_trust_anchor*)ca->anchors;
+        count = ca->count;
     } else {
         EnsureTrustAnchors();
     }
@@ -732,7 +784,14 @@ static int NetStart(NetStream* n, const char* host, int port, bool tls, const Ne
     ValidationTime(&days, &secs);
     br_x509_minimal_set_time(&n->xc, days, secs);
     InjectEntropy(&n->sc.eng);
-    bool byAddress = ca && inet_addr(host) != INADDR_NONE;   // (the own CA's server by its IP: not name-checked)
+    unsigned long ip = inet_addr(host);
+    bool byAddress = ip != INADDR_NONE;   // (no name to send or to match: the address in its certificate)
+    if (byAddress) {
+        n->byIp.vtable = &kIpX509;
+        n->byIp.inner = &n->xc;
+        memcpy(n->byIp.ip, &ip, 4);
+        br_ssl_engine_set_x509(&n->sc.eng, &n->byIp.vtable);
+    }
     if (!br_ssl_client_reset(&n->sc, byAddress ? NULL : host, 0))
         return NET_TLS;
     br_sslio_init(&n->ioc, &n->sc.eng, SockRead, &n->s, SockWrite, &n->s);

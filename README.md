@@ -78,9 +78,18 @@ API — `vaspect.h`: `PxAspScale`, `PxAspX`, `PxAspUnX`, `PxAspFitW`, `PxAspMix`
 - Заголовки: свои строки запроса, `If-None-Match` / `ETag`, `Location` переадресации. Бесконечный поток
   (интернет-радио): HTTP/1.0, ICY-метаданные, переадресации, прерывание чтения из другого потока.
 - Программа задаёт при запуске User-Agent, Accept, предел размера ответа и свой журнал.
+- Сырой поток (MQTT, `NetOpen`): TCP или TLS по встроенным корням либо только по своим (`NetCa` — массив
+  `br_x509_trust_anchor`, например из PEM-файла пользователя). Сервер по имени — имя проверяет BearSSL; по адресу
+  IPv4 — адрес должен быть в subjectAltName его сертификата (`vder.h`; BearSSL сверяет только DNS-имена).
 
-API — `vhttp.h`: `HttpInit(&HttpSetup)`, `HttpGet`, `HttpSetGpsDate`, `HttpCloseAll`, `HttpStreamOpen/Read/Length/Abort/Close` (`HttpStreamLength`: Content-Length, -1 none - a whole file read as a stream tells a cut download).
+API — `vhttp.h`: `HttpInit(&HttpSetup)`, `HttpGet`, `HttpSetGpsDate`, `HttpCloseAll`, `HttpStreamOpen/Read/Length/Abort/Close` (`HttpStreamLength`: Content-Length, -1 none - a whole file read as a stream tells a cut download), `NetOpen/Read/Write/Abort/Close`.
 Проверка — `test_vhttp.bat` (ПК, нужен интернет: настоящие серверы).
+
+### `vder` — чтение DER сертификата
+- Только заголовок, без зависимостей: следующий элемент DER (`VDerNext`, `VDerInto`), есть ли IP-адрес в
+  subjectAltName сертификата (`VDerSanHasIp`).
+
+API — `vder.h`. Проверка — `test_vder.bat` (сертификаты из `test_vder.inc`).
 
 ### `vhap` — протокол дополнений VestaHome
 - Команда — `WM_COPYDATA` с `dwData = VHAP_MAGIC` и текстом UTF-16 без нуля: `имя\tключ=значение\t…`

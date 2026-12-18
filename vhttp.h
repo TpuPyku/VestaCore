@@ -39,14 +39,13 @@ int  HttpStreamLength(HttpStream* s);   // the answer's Content-Length, -1 none 
 void HttpStreamAbort(HttpStream* s);                       // from another thread: the blocked read returns
 void HttpStreamClose(HttpStream* s);
 
-// A raw byte stream (MQTT and the like): TCP, or TLS checked against the built-in roots or, with `ca`, against that
-// root alone (the program's own CA: an EC P-256 key; a server named by its IP address is then not name-checked -
-// BearSSL matches DNS names only, and the own CA signs only its own servers). NULL with *err.
+// A raw byte stream (MQTT and the like): TCP, or TLS checked against the built-in roots or, with `ca`, against those
+// anchors alone (the user's own CA, e.g. read from a PEM file; count 0 - nothing trusted). The server's name: a DNS
+// name by BearSSL; an IPv4 address (BearSSL matches DNS names only) - in its certificate's subjectAltName (vder.h).
+// NULL with *err.
 struct NetCa {
-    const unsigned char* dn;   // the root's subject, DER
-    int dnLen;
-    const unsigned char* q;    // its EC P-256 public point (65 bytes, uncompressed)
-    int qLen;
+    const void* anchors;   // BearSSL's br_x509_trust_anchor[count], kept by the caller while the stream is open
+    int count;
 };
 struct NetStream;
 NetStream* NetOpen(const char* host, int port, bool tls, const NetCa* ca, int* err);
