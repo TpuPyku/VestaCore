@@ -63,6 +63,12 @@ API — `vtask.h`: `TaskSample(&TaskInfo, self)`, `TaskSort`, `TaskKill`, `TaskI
 
 API — `vappwait.h`: `AppSnapClear`, `AppSnapAdd`, `AppWinNew`, `AppWaitStep`, `AppExeIs`. Проверка — `test_vappwait.bat`.
 
+### `vaspect` — пиксель ГУ не квадратный (VestaHome, OSMapsCE, дополнения)
+- Экран 153 × 83 мм при 800 × 480: пиксель в 1,106 раза шире, чем высокий. Что должно сохранять свои пропорции (значки, круги, обложки, логотипы, фото), рисуется в `kAspNum / kAspDen` (415/459 ≈ 0,904) по ширине, по центру своего места; текст и прямоугольные панели — как есть. Файлы картинок не меняются. На ПК (квадратный пиксель) поправку включает сама программа (у VestaHome — `/aspect`).
+- Только заголовок, без зависимостей. Перенесён из VestaHome (`pxaspect.h`) 2026-12-18.
+
+API — `vaspect.h`: `PxAspScale`, `PxAspX`, `PxAspUnX`, `PxAspFitW`, `PxAspMix`, `PxAspSqueeze`. Проверка — `test_vaspect.bat`.
+
 ### `vhttp` — HTTP и HTTPS (VestaHome, OSMapsCE)
 - HTTP/1.1 с keep-alive, без шифрования или TLS (BearSSL 0.6: программа собирает `bearssl_*.lib` и даёт путь к его
   заголовкам). Соединения общие для потоков программы: каждый запрос берёт свободное, все заняты — своё, временное.
