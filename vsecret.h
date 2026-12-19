@@ -19,5 +19,9 @@ bool SecretNeedsReseal(const wchar_t* sealed);
 // too small or no key. Open: the plain length in out, -1 - another unit's, damaged, or out too small.
 int  SecretSealBytes(const unsigned char* plain, int n, unsigned char* out, int cap);
 int  SecretOpenBytes(const unsigned char* sealed, int len, unsigned char* out, int cap);
+// A key of this unit for one purpose (BoomboxCE's offline files: a cipher of its own over big files): SHA-256 of the
+// unit's key and the purpose. false - no machine ID yet (the old, common key is never given out: what it would lock
+// could not be opened once the real one comes).
+bool SecretDeriveKey(const char* purpose, unsigned char out[32]);
 
 #endif

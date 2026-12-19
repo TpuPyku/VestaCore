@@ -49,6 +49,20 @@ int SecretInit()
     return s_source;
 }
 
+bool SecretDeriveKey(const char* purpose, unsigned char out[32])
+{
+    if (s_source == LICENSE_SRC_NONE || s_source == LICENSE_SRC_HAL || !s_cur.ready)   // (HAL: the same on every unit)
+        return false;
+    br_sha256_context h;
+    br_sha256_init(&h);
+    br_sha256_update(&h, s_cur.enc, 32);
+    br_sha256_update(&h, s_cur.mac, 32);
+    br_sha256_update(&h, "derived:", 8);
+    br_sha256_update(&h, purpose, strlen(purpose));
+    br_sha256_out(&h, out);
+    return true;
+}
+
 static const Key* SealKey()
 {
     return s_cur.ready ? &s_cur : s_old.ready ? &s_old : NULL;
