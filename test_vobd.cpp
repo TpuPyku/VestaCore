@@ -52,6 +52,32 @@ static void Answer(unsigned char* f, int id, const unsigned char* d8)
     VObdFrame(f, id, d8);
 }
 
+// ESP's DID 4BA3 (2026-12-19): 263 bytes - a first frame and 37 consecutive ones, the numbers round 2F -> 20
+static void Rx263()
+{
+    VObdRx rx;
+    unsigned char f[16], d[8], want[263];
+    for (int i = 0; i < 263; i++)
+        want[i] = (unsigned char)(i * 7 + 1);
+    VObdRxStart(&rx, 0x760);
+    d[0] = 0x11;
+    d[1] = 0x07;
+    memcpy(d + 2, want, 6);
+    Answer(f, 0x760, d);
+    Check(VObdRxFeed(&rx, f) == VOBD_FLOW && rx.len == 263, "rx 263: the first frame - flow control asked");
+    int r = VOBD_MORE, frames = 0;
+    for (int at = 6; at < 263 && r == VOBD_MORE; at += 7) {
+        memset(d, 0xAA, 8);
+        d[0] = (unsigned char)(0x20 | ((frames + 1) & 15));
+        memcpy(d + 1, want + at, 263 - at < 7 ? 263 - at : 7);
+        Answer(f, 0x760, d);
+        r = VObdRxFeed(&rx, f);
+        frames++;
+    }
+    Check(r == VOBD_DONE && frames == 37 && rx.have == 263 && !memcmp(rx.buf, want, 263),
+          "rx 263: put together whole (the padding of the last frame left out)");
+}
+
 static void Rx()
 {
     VObdRx rx;
@@ -89,7 +115,7 @@ static void Rx()
     VObdRxStart(&rx, kVObdBodyAns);
     Answer(f, kVObdBodyAns, c1);
     Check(VObdRxFeed(&rx, f) == VOBD_BROKEN, "rx: a consecutive frame with no first one - broken");
-    unsigned char big[8] = { 0x11, 0x01, 0, 0, 0, 0, 0, 0 };   // 257 bytes: more than it holds
+    unsigned char big[8] = { 0x12, 0x01, 0, 0, 0, 0, 0, 0 };   // 513 bytes: more than it holds
     Answer(f, kVObdBodyAns, big);
     Check(VObdRxFeed(&rx, f) == VOBD_BROKEN, "rx: an answer longer than its room - broken");
     unsigned char empty[8] = { 0x00, 0, 0, 0, 0, 0, 0, 0 }, odd[8] = { 0x30, 0, 0, 0, 0, 0, 0, 0 };
@@ -105,9 +131,10 @@ static void Rx()
     Check(VObdRxFeed(&rx, f) == VOBD_DONE && rx.len == 1 && rx.buf[0] == 0x7F, "rx: a single frame of one byte");
     Answer(f, kVObdBodyAns, sf7);
     Check(VObdRxFeed(&rx, f) == VOBD_DONE && rx.len == 7 && rx.buf[6] == 7, "rx: a single frame of seven");
-    unsigned char ff256[8] = { 0x11, 0x00, 1, 2, 3, 4, 5, 6 };
+    unsigned char ff256[8] = { 0x12, 0x00, 1, 2, 3, 4, 5, 6 };
     Answer(f, kVObdBodyAns, ff256);
-    Check(VObdRxFeed(&rx, f) == VOBD_FLOW && rx.len == 256, "rx: a first frame of 256 - just its room");
+    Check(VObdRxFeed(&rx, f) == VOBD_FLOW && rx.len == 512, "rx: a first frame of 512 - just its room");
+    Rx263();
 }
 
 static bool Codes(const unsigned char* p, int len, int want, const char* a, const char* b)
