@@ -21,6 +21,8 @@ struct HttpExtra {             // a request's more: its headers, the answer's Lo
     int         locCap;
     char*       date;          // the answer's Date ("Fri, 20 Nov 2026 10:54:07 GMT"), NULL not wanted
     int         dateCap;
+    const char* post;          // a POST's body (its Content-Type among headers), NULL: a GET (BoomboxCE 2026-12-19)
+    int         postLen;
 };
 // The answer's body (malloc'ed, zero-terminated) in *body, the HTTP status in *status; NET_OK or an error. With
 // ifNoneMatch the server may answer 304 (no body); the ETag of the answer goes to etag.

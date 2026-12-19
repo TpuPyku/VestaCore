@@ -490,14 +490,19 @@ static int Request(Conn* c, const char* path, const char* ifNoneMatch, const Htt
     if (ifNoneMatch && ifNoneMatch[0])
         _snprintf(cond, sizeof(cond), "If-None-Match: %s\r\n", ifNoneMatch);
     const char* more = extra && extra->headers ? extra->headers : "";
+    bool post = extra && extra->post;   // (a POST: its body after the head, its length told)
+    if (post)
+        _snprintf(cond + strlen(cond), sizeof(cond) - strlen(cond), "Content-Length: %d\r\n", extra->postLen);
     int cap = (int)(strlen(path) + strlen(more) + strlen(c->host) + strlen(s_setup.userAgent) + strlen(s_setup.accept) + 512);
     char* req = (char*)malloc(cap);
     if (!req)
         return NET_MEMORY;
     int n = _snprintf(req, cap,
-        "GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: %s\r\nAccept: %s\r\n%s%sConnection: keep-alive\r\n\r\n",
-        path, c->host, s_setup.userAgent, s_setup.accept, cond, more);
+        "%s %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: %s\r\nAccept: %s\r\n%s%sConnection: keep-alive\r\n\r\n",
+        post ? "POST" : "GET", path, c->host, s_setup.userAgent, s_setup.accept, cond, more);
     int err = n < 0 || NetWrite(&c->net, req, n) < 0 ? NET_CONNECT : NET_OK;
+    if (err == NET_OK && post && extra->postLen > 0 && NetWrite(&c->net, extra->post, extra->postLen) < 0)
+        err = NET_CONNECT;
     free(req);
     return err;
 }
