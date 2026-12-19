@@ -35,6 +35,9 @@ void HttpCloseAll();
 // *metaint = icy-metaint (0: none); name = icy-name, type = Content-Type (may be empty). NULL with *err.
 struct HttpStream;
 HttpStream* HttpStreamOpen(const char* url, int* err, int* metaint, char* name, int nameCap, char* type, int typeCap);
+// The same (no ICY fields wanted); an answer 4xx / 5xx: *status its code and up to bodyCap - 1 bytes of its body,
+// zero-ended ("" none) - a server's own error text (BoomboxCE: the user's YouTube Music server's {"error": ...})
+HttpStream* HttpStreamOpenErr(const char* url, int* err, int* status, char* body, int bodyCap);
 int  HttpStreamRead(HttpStream* s, char* buf, int len);   // the body's bytes; <= 0: closed, broken or aborted
 int  HttpStreamLength(HttpStream* s);   // the answer's Content-Length, -1 none (an endless stream): a whole file's
                                         // reader tells a cut download by it

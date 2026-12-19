@@ -710,6 +710,7 @@ struct HttpStream {
     char      buf[4096];   // what came with the headers
     int       pos, end;
     int       length;      // Content-Length, -1 none
+    int       status;      // the answer's HTTP status
 };
 
 // IpX509's BearSSL class: each call passed on to the minimal engine (inner), the server's certificate kept.
@@ -905,6 +906,7 @@ static int StreamRequest(HttpStream* st, const char* url, char* location, int lo
         status = atoi(line + 4);
     else
         return NET_HTTP;
+    st->status = status;
     for (;;) {
         if (!StreamLine(st, line, sizeof(line)))
             return NET_TIMEOUT;
@@ -948,8 +950,8 @@ static void StreamFree(HttpStream* st)
     free(st);
 }
 
-HttpStream* HttpStreamOpen(const char* url, int* err, int* metaint, char* name, int nameCap, char* type,
-                           int typeCap)
+static HttpStream* StreamOpen(const char* url, int* err, int* metaint, char* name, int nameCap, char* type,
+                              int typeCap, int* status, char* body, int bodyCap)
 {
     char cur[1024], next[1024];
     Copy(cur, sizeof(cur), url);
@@ -963,8 +965,17 @@ HttpStream* HttpStreamOpen(const char* url, int* err, int* metaint, char* name, 
         }
         st->net.s = INVALID_SOCKET;
         *err = StreamRequest(st, cur, next, sizeof(next), metaint, name, nameCap, type, typeCap);
+        if (status)
+            *status = st->status;
         if (*err == NET_OK && !next[0])
             return st;
+        if (*err == NET_HTTP && st->status >= 400 && body && bodyCap > 1) {   // (the server's own error text)
+            int n = 0, k;
+            while (n < bodyCap - 1 && (st->length < 0 || n < st->length) &&
+                   (k = HttpStreamRead(st, body + n, bodyCap - 1 - n)) > 0)
+                n += k;
+            body[n] = 0;
+        }
         StreamFree(st);
         if (*err != NET_OK)
             return NULL;
@@ -973,6 +984,21 @@ HttpStream* HttpStreamOpen(const char* url, int* err, int* metaint, char* name, 
     }
     *err = NET_HTTP;
     return NULL;
+}
+
+HttpStream* HttpStreamOpen(const char* url, int* err, int* metaint, char* name, int nameCap, char* type,
+                           int typeCap)
+{
+    return StreamOpen(url, err, metaint, name, nameCap, type, typeCap, NULL, NULL, 0);
+}
+
+HttpStream* HttpStreamOpenErr(const char* url, int* err, int* status, char* body, int bodyCap)
+{
+    int metaint;
+    char name[8], type[48];
+    if (body && bodyCap > 0)
+        body[0] = 0;
+    return StreamOpen(url, err, &metaint, name, sizeof(name), type, sizeof(type), status, body, bodyCap);
 }
 
 int HttpStreamRead(HttpStream* st, char* buf, int len)
