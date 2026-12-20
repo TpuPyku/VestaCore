@@ -27,7 +27,10 @@ int VObdGwAnswer(const char* text, unsigned char (*f)[16], int maxN);
 // ("0902"); false - not a single frame
 bool VObdGwHex(const unsigned char* q16, int* reqId, char* hex);
 // The adapter's commands before a question to reqId answered by ansId: the header, the receive filter, the flow
-// control (the adapter's own when ansId is reqId + 8, else sent to reqId); their count
+// control (the adapter's own when ansId is reqId + 8, else sent to reqId); their count. ansId kVObdGwAny: an answer
+// from any 0x700..0x7FF (VestaTrip's «Поиск блоков на шине», the user 2026-12-20): the filter 700 with the mask 700
+// (ATCF, ATCM: they replace ATCRA's), the adapter's own flow control; the poll's ATAR at the lend's end drops them
+enum { kVObdGwAny = 0x700 };
 int VObdGwSetup(int reqId, int ansId, char (*cmd)[16]);
 
 // ---- the shared memory (made at the first call of any)

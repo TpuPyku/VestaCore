@@ -109,6 +109,8 @@ static void Setups()
     Check(Cmds(kVObdAmt, kVObdAmtAns, amt, 3), "setup: AMT 7E1 / 7E9 - its own too (answer - 8)");
     static const char* const body[5] = { "ATSH745", "ATCRA765", "ATFCSH745", "ATFCSD300000", "ATFCSM1" };
     Check(Cmds(kVObdBody, kVObdBodyAns, body, 5), "setup: the body 745 / 765 - the flow control to 745 set");
+    static const char* const any[4] = { "ATSH744", "ATCF700", "ATCM700", "ATFCSM0" };
+    Check(Cmds(0x744, kVObdGwAny, any, 4), "setup: any 7xx answer - the filter 700, the mask 700, its own flow");
 }
 
 static void Shared()

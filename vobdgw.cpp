@@ -84,6 +84,12 @@ bool VObdGwHex(const unsigned char* q16, int* reqId, char* hex)
 int VObdGwSetup(int reqId, int ansId, char (*cmd)[16])
 {
     sprintf(cmd[0], "ATSH%03X", reqId);
+    if (ansId == kVObdGwAny) {
+        strcpy(cmd[1], "ATCF700");
+        strcpy(cmd[2], "ATCM700");
+        strcpy(cmd[3], "ATFCSM0");
+        return 4;
+    }
     sprintf(cmd[1], "ATCRA%03X", ansId);
     if (ansId == reqId + 8) {
         strcpy(cmd[2], "ATFCSM0");
