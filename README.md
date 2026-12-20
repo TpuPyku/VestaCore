@@ -160,6 +160,24 @@ API — `vservice.h`. Проверка — `test_vservice.bat`. Использу
 
 API — `vnumpad.h`. Проверка — `test_vnumpad.bat`. Используется VestaHome и VestaTrip.
 
+### `vvideo` — видео через GStreamer штатной оболочки
+- `video.cpp` VestaHome (playbin2 + ddrawsink + waveoutsink, аппаратный omxdecoder), библиотеки грузятся при запуске.
+  Кроме файла — адрес `http://`: playbin2 берёт его как есть (BoomboxCE: видео YouTube с телефона).
+
+API — `vvideo.h`. На ПК GStreamer нет (`VideoLoad` = false).
+
+### `vgateway` — шлюз сети
+- `VGateways`: шлюзы маршрутов по умолчанию (`GetIpForwardTable` из `iphlpapi.dll`, грузится при запуске). BoomboxCE
+  находит сервер телефона по адресу шлюза точки доступа.
+
+API — `vgateway.h`. Проверка — `test_vgateway.bat`.
+
+### `vpark` — «только на стоянке»
+- `VParkKmh`: скорость из общей памяти — модуль CAN (`VestaCAN3`), строка «@» CAN-панели или GPS (`VestaGPS`);
+  `VParkMoving`: едем с 8 км/ч, стоим снова ниже 3 (как видео VestaHome).
+
+API — `vpark.h`. Проверка — `test_vgateway.bat`.
+
 ## Лицензия
 
 © 2026 TpuPyku. GNU GPL версии 3 (`LICENSE`): код можно свободно использовать, изменять и распространять, в том числе за деньги и в составе прошивок, но только вместе с исходным кодом всей программы, в которую он вошёл, и всех изменений, под той же лицензией.
