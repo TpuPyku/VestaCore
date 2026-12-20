@@ -2,7 +2,9 @@
 // USBHID.DLL hands a HID gamepad (usage page 1, usage 5) or joystick (1, 4) to the client driver VestaPad.dll (RetroCE
 // repo: it runs inside the OS's device manager); the driver decodes each input report through the OS's HID parser and
 // puts the state into the named shared memory VestaPad (+ sets the named event VestaPadEvent); any program reads it
-// (VPadRead) - RetroCE, later DoomCE and CityChase. One pad: the first attached (a second one is refused by the driver).
+// (VPadRead) - RetroCE, later DoomCE and CityChase. Several pads (the user 2026-12-21: a second player): a slot each in
+// attach order, the slot's own shared memory - slot 0 VestaPad (as before), slot n VestaPad<n+1>; a slot freed at the
+// detach (connected 0, the state cleared) is the next attach's.
 // The PC builds publish the same from the Windows HID API (RetroCEPC), so the readers are the same there.
 #ifndef VPAD_H
 #define VPAD_H
@@ -15,7 +17,8 @@
 enum {
     VPAD_MAGIC = 0x44415056,   // 'VPAD'
     VPAD_RAW = 32,             // the raw report kept (the log, the next layouts)
-    VPAD_HOME = 31             // the button bit of any consumer-page key (PXN-9613's Home: consumer 0x223)
+    VPAD_HOME = 31,            // the button bit of any consumer-page key (PXN-9613's Home: consumer 0x223)
+    VPAD_SLOTS = 4             // the pads at once (slot 0 - the first attached)
 };
 
 // The axes, -128..127 from the report's logical range (centre 0 for sticks; a trigger rests at -128)
@@ -55,13 +58,18 @@ unsigned VPadDirs(const VPadState& s, int dead);
 void VPadPut(VPadShm* shm, const VPadShm& in);
 bool VPadGet(const VPadShm* shm, VPadShm* out);
 
+// The slot's shared memory name: VestaPad, VestaPad2, VestaPad3... (out: 16 wchar_t)
+void VPadShmName(int slot, wchar_t* out);
+
 // ---- the OS
 
 // The reader: the shared memory opened when some driver made it (never made by a reader); false - no pad now
 // (none attached, or no driver at all). out: the whole copy (its st - the pad's state).
 bool VPadRead(VPadShm* out);
+bool VPadReadSlot(int slot, VPadShm* out);   // (slot 0..VPAD_SLOTS-1; VPadRead - slot 0)
 
 // The writer (the driver, the PC's reader): the shared memory made (or opened); NULL - not
 VPadShm* VPadPublish(HANDLE* map);
+VPadShm* VPadPublishSlot(int slot, HANDLE* map);
 
 #endif

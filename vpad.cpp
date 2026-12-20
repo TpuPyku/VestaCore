@@ -59,33 +59,54 @@ bool VPadGet(const VPadShm* shm, VPadShm* out)
     return false;
 }
 
-static const VPadShm* Mapped()   // the driver's memory (NULL: none made yet - asked again next time)
+void VPadShmName(int slot, wchar_t* out)
 {
-    static HANDLE map;
-    static const VPadShm* shm;
-    if (shm)
-        return shm;
-    map = CreateFileMapping(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, sizeof(VPadShm), VPAD_SHM_NAME);
-    if (!map)
+    wcscpy(out, VPAD_SHM_NAME);
+    if (slot > 0 && slot < 9) {
+        size_t n = wcslen(out);
+        out[n] = (wchar_t)(L'1' + slot);
+        out[n + 1] = 0;
+    }
+}
+
+static const VPadShm* Mapped(int slot)   // the driver's memory (NULL: none made yet - asked again next time)
+{
+    static HANDLE map[VPAD_SLOTS];
+    static const VPadShm* shm[VPAD_SLOTS];
+    wchar_t name[16];
+    if (slot < 0 || slot >= VPAD_SLOTS)
+        return NULL;
+    if (shm[slot])
+        return shm[slot];
+    VPadShmName(slot, name);
+    map[slot] = CreateFileMapping(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, sizeof(VPadShm), name);
+    if (!map[slot])
         return NULL;
     if (GetLastError() != ERROR_ALREADY_EXISTS) {   // (nobody publishes: not made by a reader)
-        CloseHandle(map);
-        map = NULL;
+        CloseHandle(map[slot]);
+        map[slot] = NULL;
         return NULL;
     }
-    shm = (const VPadShm*)MapViewOfFile(map, FILE_MAP_READ, 0, 0, 0);
-    return shm;
+    shm[slot] = (const VPadShm*)MapViewOfFile(map[slot], FILE_MAP_READ, 0, 0, 0);
+    return shm[slot];
+}
+
+bool VPadReadSlot(int slot, VPadShm* out)
+{
+    const VPadShm* shm = Mapped(slot);
+    return shm && VPadGet(shm, out) && out->connected;
 }
 
 bool VPadRead(VPadShm* out)
 {
-    const VPadShm* shm = Mapped();
-    return shm && VPadGet(shm, out) && out->connected;
+    return VPadReadSlot(0, out);
 }
 
-VPadShm* VPadPublish(HANDLE* map)
+VPadShm* VPadPublishSlot(int slot, HANDLE* map)
 {
-    *map = CreateFileMapping(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, sizeof(VPadShm), VPAD_SHM_NAME);
+    wchar_t name[16];
+    VPadShmName(slot, name);
+    *map = CreateFileMapping(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, sizeof(VPadShm), name);
     if (!*map)
         return NULL;
     VPadShm* shm = (VPadShm*)MapViewOfFile(*map, FILE_MAP_ALL_ACCESS, 0, 0, 0);
@@ -94,4 +115,9 @@ VPadShm* VPadPublish(HANDLE* map)
         *map = NULL;
     }
     return shm;
+}
+
+VPadShm* VPadPublish(HANDLE* map)
+{
+    return VPadPublishSlot(0, map);
 }

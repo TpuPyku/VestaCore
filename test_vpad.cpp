@@ -103,6 +103,34 @@ static void Os()
     CloseHandle(map);
 }
 
+static void Slots()
+{
+    wchar_t n[16];
+    VPadShmName(0, n);
+    Check(wcscmp(n, L"VestaPad") == 0, "slots: slot 0 - the old name");
+    VPadShmName(1, n);
+    Check(wcscmp(n, L"VestaPad2") == 0, "slots: slot 1 - VestaPad2");
+    VPadShmName(3, n);
+    Check(wcscmp(n, L"VestaPad4") == 0, "slots: slot 3 - VestaPad4");
+    VPadShm out;
+    Check(!VPadReadSlot(1, &out), "slots: slot 1 unpublished - false");
+    Check(!VPadReadSlot(-1, &out) && !VPadReadSlot(VPAD_SLOTS, &out), "slots: out of range - false");
+    HANDLE map;
+    VPadShm* w = VPadPublishSlot(1, &map);
+    VPadShm in;
+    memset(&in, 0, sizeof(in));
+    in.connected = 1;
+    in.st.buttons = 0x22;
+    VPadPut(w, in);
+    Check(VPadReadSlot(1, &out) && out.st.buttons == 0x22, "slots: slot 1 read");
+    in.connected = 0;
+    in.st.buttons = 0;
+    VPadPut(w, in);
+    Check(!VPadReadSlot(1, &out) && out.st.buttons == 0, "slots: slot 1 freed - false, no stale buttons");
+    UnmapViewOfFile(w);
+    CloseHandle(map);
+}
+
 int main()
 {
     Norm();
@@ -110,6 +138,7 @@ int main()
     Dirs();
     Seq();
     Os();
+    Slots();
     printf("test_vpad: %d checks, %d failed\n", s_checks, s_failed);
     return s_failed;
 }
