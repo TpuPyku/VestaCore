@@ -257,7 +257,10 @@ static int Connect(const char* host, int port, SOCKET* out)
     ioctlsocket(s, FIONBIO, &nb);
     if ((connect(s, (sockaddr*)&sa, sizeof(sa)) != 0 && WSAGetLastError() != WSAEWOULDBLOCK) ||
         !WaitSocket(s, true, kConnectTimeoutSec)) {
-        Log("http: connect to %s:%d failed (%d)", host, port, WSAGetLastError());
+        int e = WSAGetLastError(), so = 0, sl = sizeof(so);   // (the socket's own: 10061 refused, 10060 timed out)
+        if (getsockopt(s, SOL_SOCKET, SO_ERROR, (char*)&so, &sl) == 0 && so)
+            e = so;
+        Log("http: connect to %s:%d failed (%d)", host, port, e);
         closesocket(s);
         EnterCriticalSection(&s_sharedLock);
         ResolveAgain(host);
