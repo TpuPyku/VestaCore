@@ -275,6 +275,15 @@ static void SetStatus(int status, const wchar_t* port, DWORD baud)
     Notify(true);
 }
 
+// Reopens in a row with no data (the receiver silent, e.g. no antenna or the desk unit): logged the first time and then
+// every 40th (about every 10 min), not every 16 s; reset by the first data.
+static int s_silent;
+
+static bool SilentLogged()
+{
+    return s_silent <= 1 || s_silent % 40 == 0;
+}
+
 // On the Vesta MMC the port also belongs to the shell: read-only, left as the shell set it up (no DTR/RTS,
 // no timeouts, no purge); only the speed is changed, and only if it differs (baud = 0: never).
 static HANDLE OpenPort(const wchar_t* port, DWORD baud, DWORD* err)
@@ -288,7 +297,8 @@ static HANDLE OpenPort(const wchar_t* port, DWORD baud, DWORD* err)
     memset(&dcb, 0, sizeof(dcb));
     dcb.DCBlength = sizeof(dcb);
     if (baud && GetCommState(h, &dcb) && dcb.BaudRate != baud) {
-        Logf("gps: %S speed %lu -> %lu", port, dcb.BaudRate, baud);
+        if (SilentLogged())
+            Logf("gps: %S speed %lu -> %lu", port, dcb.BaudRate, baud);
         dcb.BaudRate = baud;
         SetCommState(h, &dcb);
     }
@@ -509,7 +519,8 @@ static void ReadPortLoop()
             WaitForSingleObject(s_wake, 3000);
             continue;
         }
-        Logf("gps: %S %lu opened", port, baud);
+        if (SilentLogged())
+            Logf("gps: %S %lu opened", port, baud);
         lastErr = 0;
         SetStatus(GPS_OPEN, port, baud);
         s_lineLen = 0;
@@ -523,12 +534,15 @@ static void ReadPortLoop()
             }
             if (got == 0) {
                 if (GetTickCount() - lastData > 15000) {
-                    Logf("gps: no data for 15 s, reopening");
+                    s_silent++;
+                    if (SilentLogged())
+                        Logf("gps: no data for 15 s, reopening (%d in a row)", s_silent);
                     break;
                 }
                 continue;
             }
             lastData = GetTickCount();
+            s_silent = 0;
             EnterCriticalSection(&s_cs);
             s_state.bytes += got;
             LeaveCriticalSection(&s_cs);
