@@ -109,10 +109,11 @@ static void Modules()
     ExeAdd();
 }
 
-static bool Code(DWORD v)   // an address in a page of code (the size is a guess on CE: data and stacks lie there too)
+static bool Code(DWORD v)   // in the program's own region (its size is a guess on CE: stacks and heaps lie past it)
 {
-    MEMORY_BASIC_INFORMATION mi;
-    return VirtualQuery((void*)(UINT_PTR)v, &mi, sizeof(mi)) && mi.State == MEM_COMMIT && (mi.Protect & 0xF0);   // PAGE_EXECUTE_..
+    MEMORY_BASIC_INFORMATION own, mi;
+    return VirtualQuery((void*)(UINT_PTR)Code, &own, sizeof(own)) && VirtualQuery((void*)(UINT_PTR)v, &mi, sizeof(mi)) &&
+           mi.State == MEM_COMMIT && mi.AllocationBase == own.AllocationBase;
 }
 
 static int Stack(DWORD sp, wchar_t* out, int cap)   // the program's own addresses above sp: who called
