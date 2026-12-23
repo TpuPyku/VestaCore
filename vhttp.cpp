@@ -196,6 +196,9 @@ static DnsEntry s_dns[8];
 
 static int Resolve(const char* host, unsigned long* addr)
 {
+    *addr = inet_addr(host);   // (an address already: no name server asked - none without a network)
+    if (*addr != INADDR_NONE)
+        return NET_OK;
     DnsEntry* e = NULL;
     for (int i = 0; i < 8 && !e; i++)
         if (!strcmp(s_dns[i].host, host))

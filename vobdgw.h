@@ -14,8 +14,8 @@
 
 enum { kVObdGwFrames = 40,      // an answer's frames at most (a long code list: 6 + 7 x 39 bytes)
        kVObdGwCmdMax = 5,       // the setup's commands at most
-       kVObdGwUpMs = 3000,      // the adapter's beat older than that: not up (VestaHome's poll gone)
-       kVObdGwWantMs = 3000 };  // a question older than that: nobody asks (VestaHome's own poll back)
+       kVObdGwUpMs = 5000,      // the adapter's beat older than that: not up (VestaHome's poll gone)
+       kVObdGwWantMs = 3000 };  // no question and nobody waiting for its answer that long: VestaHome's own poll back
 
 // ---- pure
 // One answer line with the headers on: "7E8 03 41 0D 32 AA AA AA AA" (3 hex digits, then 1..8 bytes of 2 digits,
@@ -38,11 +38,11 @@ int VObdGwSetup(int reqId, int ansId, char (*cmd)[16]);
 bool VObdGwUp();
 // A question (a module frame) and the ID its answer comes from: its number (> 0; 0 - no shared memory)
 LONG VObdGwAsk(const unsigned char* q16, int ansId);
-// The answer to question n: -1 not yet (or another's), else its frames (at most maxN; 0 - none came: NO DATA)
+// The answer to question n: -1 not yet (or another's; asked for = still wanted), else its frames (at most maxN; 0 - none came: NO DATA)
 int VObdGwGot(LONG n, unsigned char (*f)[16], int maxN);
 // VestaHome: alive (each turn while connected)
 void VObdGwBeat();
-// VestaHome: someone asked within kVObdGwWantMs
+// VestaHome: someone asked, or waited for the answer, within kVObdGwWantMs
 bool VObdGwWanted();
 // VestaHome: the question waiting (its number; 0 none) - its frame and its answer's ID
 LONG VObdGwTake(unsigned char* q16, int* ansId);

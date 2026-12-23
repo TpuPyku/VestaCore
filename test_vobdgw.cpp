@@ -135,6 +135,17 @@ static void Shared()
     Check(VObdGwTake(tq, &ans) == 0, "shm: answered - no question waits");
     Check(VObdGwGot(n, got, kVObdGwFrames) == 2 && !memcmp(got[1], f[1], 16), "shm: the answer's frames");
     Check(VObdGwGot(n, got, 1) == 1, "shm: at most maxN of them");
+    // (HU 2026-12-23: pointing the adapter at the ABS unit takes 3 s and more - VestaHome took the adapter back meanwhile)
+    n = VObdGwAsk(q, kVObdEngineAns);
+    for (int i = 0; i < 8; i++) {
+        Sleep(kVObdGwWantMs / 6);
+        VObdGwGot(n, got, kVObdGwFrames);
+    }
+    Check(VObdGwWanted(), "shm: the asker still waits for its answer - still wanted");
+    VObdGwPut(n, f, 1);
+    Sleep(kVObdGwWantMs + 100);
+    VObdGwGot(n, got, kVObdGwFrames);
+    Check(!VObdGwWanted(), "shm: answered, no new question - not wanted");
     LONG m = VObdGwAsk(q, kVObdEngineAns);
     Check(m != n && VObdGwGot(m, got, kVObdGwFrames) == -1, "shm: the next question - not answered");
     VObdGwPut(m, f, 0);

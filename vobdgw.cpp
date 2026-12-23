@@ -158,8 +158,11 @@ LONG VObdGwAsk(const unsigned char* q16, int ansId)
 int VObdGwGot(LONG n, unsigned char (*f)[16], int maxN)
 {
     VObdGwShm* s = Shm();
-    if (!s || s->done != n)
+    if (!s || s->done != n) {
+        if (s && s->ask == n)   // (the adapter pointed at a unit: it takes seconds)
+            s->asked = Now();
         return -1;
+    }
     int k = s->n < maxN ? s->n : maxN;
     memcpy(f, s->f, k * 16);
     return k;
