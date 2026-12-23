@@ -43,14 +43,60 @@ static CloseFn  s_close;
 static LONG     s_seen, s_busy;
 static CrashMod s_mod[kCrashMods];
 static int      s_modN;
+static DWORD    s_exeSize;
 static MODULEENTRY32 s_me;   // (a kilobyte: not on the broken thread's stack)
+
+static DWORD ExeBase()   // where the program itself is loaded
+{
+#ifdef UNDER_CE
+    return 0x10000;   // (every CE 6 program's; its module handle is no address)
+#else
+    return (DWORD)(UINT_PTR)GetModuleHandle(NULL);
+#endif
+}
+
+static DWORD ExeSize()   // (its headers may not be in memory on CE: a guess then)
+{
+    __try {
+        const IMAGE_DOS_HEADER* d = (const IMAGE_DOS_HEADER*)(UINT_PTR)ExeBase();
+        const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)((const BYTE*)d + d->e_lfanew);
+        if (d->e_magic == IMAGE_DOS_SIGNATURE && nt->Signature == IMAGE_NT_SIGNATURE)
+            return nt->OptionalHeader.SizeOfImage;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return 0x200000;
+}
+
+static const CrashMod* Exe()   // the program's own entry, NULL none
+{
+    for (int i = 0; i < s_modN; i++)
+        if (s_mod[i].base == ExeBase())
+            return &s_mod[i];
+    return NULL;
+}
+
+static void ExeAdd()   // (CE lists the libraries only, the desk unit 2026-12-23)
+{
+    if (Exe() || s_modN == kCrashMods)
+        return;
+    wchar_t name[MAX_PATH];
+    GetModuleFileName(NULL, name, MAX_PATH);
+    const wchar_t* sl = wcsrchr(name, L'\\');
+    CrashMod* m = &s_mod[s_modN++];
+    m->base = ExeBase();
+    m->size = s_exeSize;
+    wcsncpy(m->name, sl ? sl + 1 : name, 31);
+    m->name[31] = 0;
+}
 
 static void Modules()
 {
     s_modN = 0;
     HANDLE h = s_snap && s_first && s_next ? s_snap(TH32CS_SNAPMODULE, GetCurrentProcessId()) : INVALID_HANDLE_VALUE;
-    if (h == INVALID_HANDLE_VALUE)
+    if (h == INVALID_HANDLE_VALUE) {
+        ExeAdd();
         return;
+    }
     s_me.dwSize = sizeof(s_me);
     for (BOOL ok = s_first(h, &s_me); ok && s_modN < kCrashMods; ok = s_next(h, &s_me)) {
         CrashMod* m = &s_mod[s_modN++];
@@ -60,19 +106,18 @@ static void Modules()
         m->name[31] = 0;
     }
     s_close(h);
+    ExeAdd();
+}
+
+static bool Code(DWORD v)   // an address in a page of code (the size is a guess on CE: data and stacks lie there too)
+{
+    MEMORY_BASIC_INFORMATION mi;
+    return VirtualQuery((void*)(UINT_PTR)v, &mi, sizeof(mi)) && mi.State == MEM_COMMIT && (mi.Protect & 0xF0);   // PAGE_EXECUTE_..
 }
 
 static int Stack(DWORD sp, wchar_t* out, int cap)   // the program's own addresses above sp: who called
 {
-    HMODULE exe = GetModuleHandle(NULL);
-    wchar_t name[MAX_PATH];
-    GetModuleFileName(exe, name, MAX_PATH);
-    const wchar_t* sl = wcsrchr(name, L'\\');
-    sl = sl ? sl + 1 : name;
-    const CrashMod* m = NULL;
-    for (int i = 0; i < s_modN && !m; i++)
-        if (!_wcsicmp(s_mod[i].name, sl))
-            m = &s_mod[i];
+    const CrashMod* m = Exe();
     MEMORY_BASIC_INFORMATION mi;
     int n = 0, found = 0;
     out[0] = 0;
@@ -81,7 +126,7 @@ static int Stack(DWORD sp, wchar_t* out, int cap)   // the program's own address
     DWORD end = (DWORD)(UINT_PTR)mi.BaseAddress + (DWORD)mi.RegionSize;
     for (DWORD a = sp & ~3; a + 4 <= end && found < kCrashStack && cap - n > 12; a += 4) {
         DWORD v = *(DWORD*)(UINT_PTR)a;
-        if (v - m->base < m->size && v != m->base) {
+        if (v - m->base < m->size && Code(v)) {
             n += _snwprintf(out + n, cap - n, L" %X", (unsigned)(v - m->base));
             found++;
         }
@@ -118,6 +163,7 @@ static LONG WINAPI Seen(EXCEPTION_POINTERS* e)
 void CrashInit(void (*log)(const wchar_t*))
 {
     s_log = log;
+    s_exeSize = ExeSize();
 #ifdef UNDER_CE
     s_th = LoadLibrary(L"toolhelp.dll");
     HMODULE k = GetModuleHandle(L"coredll.dll");
