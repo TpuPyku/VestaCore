@@ -6,9 +6,13 @@
 // MPEG-PS/TS. The libraries are loaded by their full paths in dependency order (the loader of CE doesn't look
 // for a DLL's dependencies in its folder), as GstProbe found it on the unit (2026-10-12).
 #include <windows.h>
+#include <mmsystem.h>
 #include <stdio.h>
 #include <string.h>
 #include "vvideo.h"
+#ifndef UNDER_CE
+#pragma comment(lib, "winmm.lib")
+#endif
 
 #ifdef UNDER_CE
 #define PROC(m, n) GetProcAddress(m, L##n)
@@ -32,7 +36,7 @@ enum { kMsgType = 0x18, kMsgSrc = 0x28 };
 // decoder's frames straight to the overlay, no colour conversion) + audio 0x02, and 0x40000000 when its OMX init
 // failed. 2026-10-17 we had video + audio + soft volume (0x13): sound, a black picture; 2026-10-18 as the shell: the
 // picture (the hardware overlay over everything, see VidSync in home.cpp).
-enum { kFlagsShell = 0x01 | 0x40 | 0x02, kFlagNoOmx = 0x40000000 };
+enum { kFlagAudio = 0x02, kFlagsShell = 0x01 | 0x40 | kFlagAudio, kFlagNoOmx = 0x40000000 };
 static int  s_omx = -1;              // plugin_init_omx: 1 ok, 0 failed, -1 not there
 
 struct GError_ { unsigned domain; int code; char* message; };
@@ -72,6 +76,7 @@ static void*      s_pipe;
 static void*      s_bus;
 static void*      s_sink;            // owned by the pipeline
 static int        s_state;
+static bool       s_silent;          // opened without the sound: the unit's output does not play
 static char       s_built[300];      // the elements that came to PLAYING (the log: which decoder)
 static bool       s_builtDone;
 static struct { unsigned count, processed, dropped; int lateMax; DWORD tick; } s_qos;
@@ -247,6 +252,47 @@ static bool HasProperty(void* obj, const char* name)
     return obj && G.findProperty(*(void**)obj, name) != NULL;
 }
 
+// The sound output plays? A tenth of a second of silence written, its position watched for a second at most. The video
+// goes by the sound's clock: with an output that takes the sound and never plays it (a unit with a dead MCU, 2026-12-24)
+// it stands on the first frame. Once it played it is not asked again; busy - the sink's own matter.
+static bool SoundPlays()
+{
+    static bool s_plays;
+    if (s_plays)
+        return true;
+    WAVEFORMATEX f = { WAVE_FORMAT_PCM, 2, 44100, 44100 * 4, 4, 16, 0 };
+    HWAVEOUT h;
+    if (waveOutOpen(&h, WAVE_MAPPER, &f, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR)
+        return true;
+    static char s_quiet[4410 * 4];
+    WAVEHDR d;
+    memset(&d, 0, sizeof(d));
+    d.lpData = s_quiet;
+    d.dwBufferLength = sizeof(s_quiet);
+    waveOutPrepareHeader(h, &d, sizeof(d));
+    bool written = waveOutWrite(h, &d, sizeof(d)) == MMSYSERR_NOERROR;
+    for (int i = 0; written && !s_plays && i < 50; i++) {
+        Sleep(20);
+        MMTIME t;
+        t.wType = TIME_BYTES;
+        s_plays = (d.dwFlags & WHDR_DONE) || (waveOutGetPosition(h, &t, sizeof(t)) == MMSYSERR_NOERROR && t.u.cb > 0);
+    }
+    waveOutReset(h);
+    waveOutUnprepareHeader(h, &d, sizeof(d));
+    waveOutClose(h);
+    return s_plays || !written;
+}
+
+bool VideoStarted()
+{
+    return s_pipe && s_builtDone;
+}
+
+bool VideoSilent()
+{
+    return s_pipe && s_silent;
+}
+
 bool VideoOpen(const wchar_t* path, HWND wnd, bool stretch, wchar_t* why, int whyCap)
 {
     if (!VideoLoad(NULL, why, whyCap))
@@ -263,7 +309,10 @@ bool VideoOpen(const wchar_t* path, HWND wnd, bool stretch, wchar_t* why, int wh
     }
     s_pipe = G.make("playbin2", "vh_video");
     s_sink = G.make("ddrawsink", "vh_vsink");
-    void* audio = G.make("waveoutsink", "vh_asink");
+    s_silent = !SoundPlays();
+    if (s_silent && s_log)
+        s_log(L"видео: звуковой выход ГУ не играет - без звука");
+    void* audio = s_silent ? NULL : G.make("waveoutsink", "vh_asink");
     if (!s_pipe || !s_sink) {
         G.gfree(made);
         if (s_sink && !s_pipe)
@@ -279,7 +328,7 @@ bool VideoOpen(const wchar_t* path, HWND wnd, bool stretch, wchar_t* why, int wh
         G.objectSet(s_sink, "force-aspect-ratio", stretch ? 0 : 1, NULL);
     G.setXid(s_sink, (unsigned long)wnd);   // before PLAYING: the sink must not make a window of its own
     G.objectSet(s_pipe, "uri", uri, NULL);
-    G.objectSet(s_pipe, "flags", kFlagsShell | (s_omx > 0 ? 0 : kFlagNoOmx), NULL);
+    G.objectSet(s_pipe, "flags", (s_silent ? kFlagsShell & ~kFlagAudio : kFlagsShell) | (s_omx > 0 ? 0 : kFlagNoOmx), NULL);
     G.objectSet(s_pipe, "video-sink", s_sink, NULL);   // the pipeline takes them
     if (audio)
         G.objectSet(s_pipe, "audio-sink", audio, NULL);

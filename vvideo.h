@@ -18,6 +18,8 @@ void VideoSetStretch(bool stretch);
 void VideoStop();
 void VideoSeek(double sec);
 bool VideoTimes(double* pos, double* len);   // seconds; false = nothing open
+bool VideoSilent();                          // open without the sound: the unit's sound output does not play
+bool VideoStarted();                         // the picture goes (false: the file's tables still come)
 void VideoExpose();                          // the window moved or changed size
 // Every 250 ms while a video is open: the bus messages. Returns the state; on VID_ERROR, why = the text.
 int  VideoPoll(wchar_t* why, int whyCap);
