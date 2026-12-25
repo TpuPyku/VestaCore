@@ -1,6 +1,7 @@
 // test_vlicense.cpp - vlicense.cpp on the PC: the unit's ID text, a license file checked against a test key
 // (tools/testdata/license_test_priv.pem - for these tests only; its files made with tools/make_license.py sign).
 #include "vlicense.h"
+#include "vlicwhy.h"
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
@@ -345,10 +346,25 @@ static void TestShowAnew()   // an add-on's screen declared again (the user 2026
     Check(!LicenseShowAnew(LICENSE_NONE, LICENSE_NONE, L"", L""), "no ID still: not");
 }
 
+static void TestWhy()   // the reason shown: each case its own words
+{
+    const LicenseWhy none = LicenseWhyNot(LICENSE_NONE, LICENSE_COAUTHOR, true, false);
+    const LicenseWhy id = LicenseWhyNot(LICENSE_NONE, LICENSE_COAUTHOR, false, false);
+    const LicenseWhy low = LicenseWhyNot(LICENSE_SUPPORTER, LICENSE_COAUTHOR, true, true);
+    const LicenseWhy other = LicenseWhyNot(LICENSE_NONE, LICENSE_COAUTHOR, true, true);
+    Check(!LicenseWhyNot(LICENSE_COAUTHOR, LICENSE_COAUTHOR, true, true).what[0], "why: the key does - nothing said");
+    Check(!LicenseWhyNot(LICENSE_SUPPORTER, LICENSE_SUPPORTER, true, true).what[0], "why: a subscriber's is enough");
+    Check(wcsstr(none.todo, L"\\ResidentFlash\\VestaHome") != NULL, "why: no file - where to put it");
+    Check(LicenseWhyNot(LICENSE_NONE, LICENSE_COAUTHOR, false, true).what == id.what, "why: no ID yet - said first");
+    Check(wcscmp(none.what, id.what) && wcscmp(low.what, other.what) && wcscmp(none.what, other.what),
+          "why: a missing file, a lower key, another unit's - told apart");
+}
+
 int main()
 {
     LicenseMachineRing(L"VestaMCUtest0");   // (never the running VestaHomePC's demo ring)
     TestShowAnew();
+    TestWhy();
     TestMachine();
     TestId();
     TestFile();
