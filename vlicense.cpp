@@ -188,10 +188,8 @@ int LicenseUnitLevel(wchar_t* id, bool* found)
     wchar_t self[MAX_PATH], beside[MAX_PATH];
     GetModuleFileNameW(NULL, self, MAX_PATH);
     LicenseKeyBeside(self, beside);
-    // (VestaHome's folders: as VestaStub's FindVesta)
-    const wchar_t* paths[4] = { L"\\ResidentFlash\\VestaHome\\VestaLicense.key", L"\\SDMMC\\VestaHome\\VestaLicense.key",
-                                L"\\SDMemory\\VestaHome\\VestaLicense.key", beside };
-    return LicenseBestLevel(paths, 4, id, found);
+    const wchar_t* paths[2] = { L"\\ResidentFlash\\VestaHome\\VestaLicense.key", beside };
+    return LicenseBestLevel(paths, 2, id, found);
 }
 
 bool LicenseShowAnew(int levelBefore, int levelNow, const wchar_t* idBefore, const wchar_t* idNow)

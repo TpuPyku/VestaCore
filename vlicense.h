@@ -56,9 +56,9 @@ int LicenseFileVerify(const wchar_t* path, const wchar_t* id, const unsigned cha
 int LicenseFileValid(const wchar_t* path, const wchar_t* id, bool* found);
 // The highest level the license files at `paths` give this ID (found: whether there is any file; may be NULL).
 int LicenseBestLevel(const wchar_t* const* paths, int n, const wchar_t* id, bool* found);
-// This unit's level, its ID into `id`: VestaLicense.key in VestaHome's folder - wherever its stub starts it from
-// (\ResidentFlash, \SDMMC, \SDMemory; until 2026-12-25 only the first: the key had to be put beside each add-on) - or
-// beside the running program, the highest (VestaHome's add-ons check it themselves: VestaHome is public).
+// This unit's level, its ID into `id`: VestaLicense.key in VestaHome's folder (\ResidentFlash\VestaHome, the only place
+// it is installed to: the other volumes come up too late for its loader) or beside the running program - the higher of
+// the two (VestaHome's add-ons check it themselves: VestaHome is public).
 int LicenseUnitLevel(wchar_t* id, bool* found = NULL);
 // The key's path beside a program (MAX_PATH of room): its folder + "VestaLicense.key".
 void LicenseKeyBeside(const wchar_t* program, wchar_t* path);

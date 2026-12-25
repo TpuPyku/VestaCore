@@ -297,7 +297,7 @@ static void PutKey(const wchar_t* path, const char* text)
     CloseHandle(f);
 }
 
-static void TestBestLevel()   // the key in any of VestaHome's folders (2026-12-25: only \ResidentFlash was looked in)
+static void TestBestLevel()   // the highest of the key files looked at
 {
     wchar_t dir[MAX_PATH], a[MAX_PATH], b[MAX_PATH];
     GetTempPathW(MAX_PATH, dir);
