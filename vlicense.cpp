@@ -166,15 +166,32 @@ void LicenseKeyBeside(const wchar_t* program, wchar_t* path)
     wcscpy(path + n, L"VestaLicense.key");
 }
 
-int LicenseUnitLevel(wchar_t* id)
+int LicenseBestLevel(const wchar_t* const* paths, int n, const wchar_t* id, bool* found)
+{
+    int best = LICENSE_NONE;
+    bool any = false;
+    for (int i = 0; i < n; i++) {
+        bool there;
+        int level = LicenseFileValid(paths[i], id, &there);
+        any = any || there;
+        if (level > best)
+            best = level;
+    }
+    if (found)
+        *found = any;
+    return best;
+}
+
+int LicenseUnitLevel(wchar_t* id, bool* found)
 {
     LicenseUnitId(id);
-    wchar_t self[MAX_PATH], path[MAX_PATH];
+    wchar_t self[MAX_PATH], beside[MAX_PATH];
     GetModuleFileNameW(NULL, self, MAX_PATH);
-    LicenseKeyBeside(self, path);
-    int home = LicenseFileValid(L"\\ResidentFlash\\VestaHome\\VestaLicense.key", id, NULL);
-    int own = LicenseFileValid(path, id, NULL);
-    return home > own ? home : own;
+    LicenseKeyBeside(self, beside);
+    // (VestaHome's folders: as VestaStub's FindVesta)
+    const wchar_t* paths[4] = { L"\\ResidentFlash\\VestaHome\\VestaLicense.key", L"\\SDMMC\\VestaHome\\VestaLicense.key",
+                                L"\\SDMemory\\VestaHome\\VestaLicense.key", beside };
+    return LicenseBestLevel(paths, 4, id, found);
 }
 
 bool LicenseShowAnew(int levelBefore, int levelNow, const wchar_t* idBefore, const wchar_t* idNow)

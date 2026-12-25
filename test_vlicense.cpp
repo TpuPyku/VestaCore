@@ -289,11 +289,42 @@ static void TestBotKey()
     DeleteFileW(path);
 }
 
+static void PutKey(const wchar_t* path, const char* text)
+{
+    HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    DWORD put;
+    WriteFile(f, text, (DWORD)strlen(text), &put, NULL);
+    CloseHandle(f);
+}
+
+static void TestBestLevel()   // the key in any of VestaHome's folders (2026-12-25: only \ResidentFlash was looked in)
+{
+    wchar_t dir[MAX_PATH], a[MAX_PATH], b[MAX_PATH];
+    GetTempPathW(MAX_PATH, dir);
+    _snwprintf(a, MAX_PATH, L"%svlicense_a.key", dir);
+    _snwprintf(b, MAX_PATH, L"%svlicense_b.key", dir);
+    const wchar_t* two[2] = { a, b };
+    const wchar_t* id = L"VH-ABCDE-FGH12";
+    bool found = true;
+    Check(LicenseBestLevel(two, 2, id, &found) == LICENSE_NONE && !found, "no key in any folder: nothing, not found");
+    PutKey(b, kBot2);
+    Check(LicenseBestLevel(two, 2, id, &found) == LICENSE_COAUTHOR && found, "the key in the second folder only: taken");
+    Check(LicenseBestLevel(two, 1, id, &found) == LICENSE_NONE && !found, "only the folders given are looked in");
+    PutKey(a, kBot1);
+    Check(LicenseBestLevel(two, 2, id, NULL) == LICENSE_COAUTHOR, "a subscriber's and a co-author's: the higher");
+    Check(LicenseBestLevel(two, 1, id, &found) == LICENSE_SUPPORTER && found, "the subscriber's alone");
+    Check(LicenseBestLevel(two, 2, L"VH-ABCDE-FGH13", &found) == LICENSE_NONE && found, "another unit's: found, not valid");
+    DeleteFileW(a);
+    DeleteFileW(b);
+}
+
 static void TestUnitLevel()   // this unit's level: the keys in VestaHome's folder and beside the program
 {
     wchar_t id[LICENSE_ID_LEN], same[LICENSE_ID_LEN];
     LicenseUnitId(same);
     Check(LicenseUnitLevel(id) == LICENSE_NONE, "no key beside the test program: nothing");
+    bool found = true;
+    Check(LicenseUnitLevel(id, &found) == LICENSE_NONE && !found, "no key: told not found");
     Check(!wcscmp(id, same), "the unit's ID given back with the level");
     wchar_t path[MAX_PATH];
     LicenseKeyBeside(L"\\ResidentFlash\\VHContent\\VHPlugins\\VestaAuto\\VestaAuto.exe", path);
@@ -325,6 +356,7 @@ int main()
     TestUnit();
     TestPath();
     TestBotKey();
+    TestBestLevel();
     TestUnitLevel();
     printf("test_vlicense: %d checks, %d failed\n", s_checks, s_failed);
     return s_failed;
