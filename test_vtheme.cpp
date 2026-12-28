@@ -127,8 +127,9 @@ static void TestLoad()
     Check(t.ink == RGB(0x88, 0x88, 0x88), "theme: over the skin");
     Check(t.muted == RGB(0x78, 0x78, 0x78), "theme: the card's folder");
     Check(t.line == RGB(0x7a, 0x7a, 0x7a), "theme: the partition's wins");
-    Check(t.panel == RGB(0x33, 0x33, 0x33), "theme: the user's skin over it");
-    Check(t.accent == RGB(0x66, 0x66, 0x66), "theme: the user's accent still wins");
+    Check(t.panel == RGB(0x99, 0x99, 0x99), "theme: over the user's loose file");
+    Check(t.text == RGB(0x55, 0x55, 0x55), "theme: what it does not name - the loose file's");
+    Check(t.accent == RGB(0xff, 0x6b, 0x1a) && !t.userAccent, "theme: its accent, not the loose file's: the chosen paint works");
     DeleteFileA("obj\\vh\\VHContent\\Skin\\user_skin.ini");
     VThemeLoad(&t, L"obj\\vh\\");
     Check(t.accent == RGB(0xff, 0x6b, 0x1a) && !t.userAccent, "theme: Марс stays orange");

@@ -24,7 +24,8 @@ COLORREF RvcKey();             // the colour key: where the screen has it, the c
 // of bars; tracks - modern with the trajectory as two thin strips per wheel; trace (2026-11-26, the user: without the
 // static lines) - only modern's trajectory, the wheel straight too (no angle: modern's blue corridor, not nothing).
 // All pixels opaque (the colour key).
-enum { RVC_LINES_CLASSIC, RVC_LINES_STOCK, RVC_LINES_MODERN, RVC_LINES_TRACKS, RVC_LINES_TRACE, RVC_LINES_COUNT };
+enum { RVC_LINES_CLASSIC, RVC_LINES_STOCK, RVC_LINES_MODERN, RVC_LINES_TRACKS, RVC_LINES_TRACE, RVC_LINES_NONE,
+       RVC_LINES_COUNT };
 struct RvcSeg {
     int      x0, y0, x1, y1;
     COLORREF c;

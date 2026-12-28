@@ -305,7 +305,7 @@ static void ClassicSegs(Segs* o, const int* L, const int* R, int n, bool valid)
 int RvcStaticSegs(const int* L, const int* R, int n, bool valid, int style, RvcSeg* out, int cap)
 {
     Segs o = { out, 0, cap };
-    if (style == RVC_LINES_TRACE && valid)
+    if (style == RVC_LINES_NONE || (style == RVC_LINES_TRACE && valid))
         return 0;
     if (style == RVC_LINES_STOCK)
         StockSegs(&o, L, R, n, valid);
@@ -341,7 +341,7 @@ int RvcTraceSegs(const int* L, const int* R, int n, int mag, int style, RvcSeg* 
 
 bool RvcTraceShown(int deg, bool valid, int style)
 {
-    return valid && (style == RVC_LINES_TRACE || deg > 5 || deg < -5);
+    return valid && style != RVC_LINES_NONE && (style == RVC_LINES_TRACE || deg > 5 || deg < -5);
 }
 
 void RvcDrawSegs(HDC dc, const RvcSeg* s, int n)

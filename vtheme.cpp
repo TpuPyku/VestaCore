@@ -81,8 +81,8 @@ static void ColorLine(VTheme* t, const char* s, const char* e, bool user)   // "
     const char* k = Word(s, eq, &nk);
     const char* v = Word(eq + 1, e, &nv);
     COLORREF* c = ColorOf(t, k, nk);
-    if (c && Hex6(v, nv, c) && user && c == &t->accent)
-        t->userAccent = true;
+    if (c && Hex6(v, nv, c) && c == &t->accent)
+        t->userAccent = user;   // (whose the last one is)
 }
 
 // One line [s, e): a section's line sets *colors; in [colors] a colour.
@@ -244,15 +244,14 @@ void VThemeLoad(VTheme* t, const wchar_t* vh)
     path[MAX_PATH - 1] = 0;
     char* ini = ReadText(path);
     int code = ini ? VThemeAccentCode(ini) : 0;
-    if (ini && VThemeName(ini, theme, 64)) {   // the theme: as the skin (its accent the own one)
-        wcscat(theme, L"\\");
+    UserColors(t, vh, L"", true);
+    if (ini && VThemeName(ini, theme, 64)) {   // the theme over the user's loose file (the user 2026-12-28: an old
+        wcscat(theme, L"\\");                  // Blue Mist left there kept its accent); its accent the own one
         UserColors(t, vh, theme, false);
     }
     free(ini);
-    COLORREF skin = t->accent;
-    UserColors(t, vh, L"", true);
-    if (!t->userAccent && !VThemeAccent(t, code))   // 0 / none: the skin's (the theme's) own
-        t->accent = skin;
+    if (!t->userAccent)   // 0 / none: the skin's (the theme's) own
+        VThemeAccent(t, code);
 }
 
 static int VhPlaces(wchar_t (*dirs)[MAX_PATH])   // where VestaHome may be, in order

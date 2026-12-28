@@ -218,6 +218,15 @@ static void TestTraceOnly()   // only the trajectory (2026-11-26, the user: a lo
     Check(RvcTraceShown(6, true, RVC_LINES_CLASSIC) && RvcTraceShown(-6, true, RVC_LINES_TRACKS), "past 5: shown");
 }
 
+static void TestNoLines()   // "Без полос" (2026-12-28, the user): the picture alone
+{
+    RvcSeg s[200];
+    Corridor(27);
+    Check(RvcStaticSegs(s_L, s_R, 27, true, RVC_LINES_NONE, s, 200) == 0 &&
+          RvcStaticSegs(s_L, s_R, 27, false, RVC_LINES_NONE, s, 200) == 0, "no lines: no static ones, with an angle or not");
+    Check(!RvcTraceShown(30, true, RVC_LINES_NONE) && !RvcTraceShown(0, true, RVC_LINES_NONE), "no lines: no trajectory");
+}
+
 static void TestDraw()   // the segments drawn: an outlined one dark around, the plain one without
 {
     HDC dc = CreateCompatibleDC(NULL);
@@ -256,6 +265,7 @@ int main()
     TestStyles();
     TestExact();
     TestTraceOnly();
+    TestNoLines();
     TestDraw();
     printf("%d checks, %d failed\n", s_checks, s_failed);
     return s_failed;
