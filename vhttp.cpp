@@ -38,7 +38,7 @@ struct IpX509 {
 };
 
 struct NetStream {   // a socket, plain or TLS: the pool's connections, the streams, MQTT (vhttp.h)
-    SOCKET                  s;
+    SOCKET                  s;      // (first: SockRead and SockWrite get its address)
     bool                    tls;
     volatile bool           aborted;
     br_ssl_client_context   sc;
@@ -168,22 +168,45 @@ static bool WaitSocket(SOCKET s, bool write, int sec)
     return r > 0 && FD_ISSET(s, &set);
 }
 
+// Waits for the stream's socket in short pieces, so that NetAbort is only a flag: the socket shut down from another
+// thread under a read broke inside CE's recv and took the program with it (the desk unit 2026-12-30).
+static int NetWait(const NetStream* n, bool write, int ms)   // 1 ready, 0 nothing in ms, -1 broken or aborted
+{
+    DWORD t0 = GetTickCount();
+    for (;;) {
+        if (n->aborted)
+            return -1;
+        int left = ms - (int)(GetTickCount() - t0), step = left < 200 ? left > 0 ? left : 0 : 200;
+        fd_set set, err;
+        FD_ZERO(&set);
+        FD_ZERO(&err);
+        FD_SET(n->s, &set);
+        FD_SET(n->s, &err);
+        timeval tv = { 0, step * 1000 };
+        int r = write ? select(0, NULL, &set, &err, &tv) : select(0, &set, NULL, &err, &tv);
+        if (r)
+            return r > 0 && FD_ISSET(n->s, &set) && !n->aborted ? 1 : -1;
+        if (left <= step)
+            return 0;
+    }
+}
+
 static int SockRead(void* ctx, unsigned char* buf, size_t len)
 {
-    SOCKET s = *(SOCKET*)ctx;
-    if (!WaitSocket(s, false, kReadTimeoutSec))
+    const NetStream* n = (const NetStream*)ctx;
+    if (NetWait(n, false, kReadTimeoutSec * 1000) <= 0)
         return -1;
-    int n = recv(s, (char*)buf, (int)len, 0);
-    return n > 0 ? n : -1;
+    int k = recv(n->s, (char*)buf, (int)len, 0);
+    return k > 0 ? k : -1;
 }
 
 static int SockWrite(void* ctx, const unsigned char* buf, size_t len)
 {
-    SOCKET s = *(SOCKET*)ctx;
-    if (!WaitSocket(s, true, kReadTimeoutSec))
+    const NetStream* n = (const NetStream*)ctx;
+    if (NetWait(n, true, kReadTimeoutSec * 1000) <= 0)
         return -1;
-    int n = send(s, (const char*)buf, (int)len, 0);
-    return n > 0 ? n : -1;
+    int k = send(n->s, (const char*)buf, (int)len, 0);
+    return k > 0 ? k : -1;
 }
 
 // Resolved addresses are kept, as in YaMapsCE: the traffic servers close the connection after every picture,
@@ -709,7 +732,7 @@ void HttpCloseAll()
 // ---------------------------------------------------------------- streams (internet radio)
 // One endless GET per stream on its own connection (not one of s_conns: it may play for hours). HTTP/1.0, so the servers send the body as it is, without chunks, until they close;
 // redirects (also http -> https) are followed. The reader blocks in HttpStreamRead; HttpStreamAbort from another
-// thread shuts the socket down and the read returns.
+// thread and the read returns (NetWait).
 
 struct HttpStream {
     NetStream net;
@@ -1061,24 +1084,16 @@ int NetRead(NetStream* n, char* buf, int len, int waitMs)
     if (n->aborted)
         return -1;
     if (!Buffered(n)) {   // nothing yet: wait on the socket alone, so a quiet wait does not break the TLS engine
-        fd_set set;
-        FD_ZERO(&set);
-        FD_SET(n->s, &set);
-        timeval tv;
-        tv.tv_sec = waitMs / 1000;
-        tv.tv_usec = waitMs % 1000 * 1000;
-        int r = select(0, &set, NULL, NULL, &tv);
-        if (r <= 0 || n->aborted)
-            return r == 0 && !n->aborted ? 0 : -1;
+        int r = NetWait(n, false, waitMs);
+        if (r <= 0)
+            return r;
     }
     return NetRaw(n, buf, len);
 }
 
 void NetAbort(NetStream* n)
 {
-    n->aborted = true;
-    if (n->s != INVALID_SOCKET)
-        shutdown(n->s, 2);   // SD_BOTH: the blocked recv / select returns
+    n->aborted = true;   // (NetWait sees it; the reader closes the socket)
 }
 
 void NetClose(NetStream* n)

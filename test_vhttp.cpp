@@ -228,12 +228,79 @@ static void TestNet()   // a raw stream (MQTT): plain and TLS, waiting without b
     }
 }
 
+// The read aborted from another thread while it waits (a server of ours that answers the headers and goes silent): it
+// returns at once, and the socket is not shut down under it - on the unit that broke inside the system's recv (the desk
+// unit 2026-12-30: BoomboxCE's saver stopped as YouTube Music started).
+static DWORD WINAPI AbortSoon(void* s)
+{
+    Sleep(300);
+    HttpStreamAbort((HttpStream*)s);
+    return 0;
+}
+
+static DWORD WINAPI SilentServer(void* p)
+{
+    SOCKET* s = (SOCKET*)p;   // the listening one in, the connection out
+    SOCKET c = accept(s[0], NULL, NULL);
+    char buf[1024];
+    recv(c, buf, sizeof(buf), 0);
+    static const char h[] = "HTTP/1.0 200 OK\r\n\r\n";
+    send(c, h, sizeof(h) - 1, 0);
+    s[1] = c;
+    return 0;
+}
+
+static bool SaysClosed(SOCKET s, int ms)   // the other side has shut or closed it
+{
+    fd_set set;
+    FD_ZERO(&set);
+    FD_SET(s, &set);
+    timeval tv = { ms / 1000, ms % 1000 * 1000 };
+    return select(0, &set, NULL, NULL, &tv) > 0;
+}
+
+static void TestAbortWaiting()
+{
+    SOCKET s[2] = { socket(AF_INET, SOCK_STREAM, IPPROTO_TCP), INVALID_SOCKET };
+    sockaddr_in a;
+    int al = sizeof(a), err = 0, st = 0;
+    memset(&a, 0, sizeof(a));
+    a.sin_family = AF_INET;
+    a.sin_addr.s_addr = inet_addr("127.0.0.1");
+    bind(s[0], (sockaddr*)&a, sizeof(a));
+    listen(s[0], 1);
+    getsockname(s[0], (sockaddr*)&a, &al);
+    HANDLE srv = CreateThread(NULL, 0, SilentServer, s, 0, NULL);
+    char url[64], buf[64];
+    sprintf(url, "http://127.0.0.1:%d/", ntohs(a.sin_port));
+    HttpStream* h = HttpStreamOpenErr(url, &err, &st, NULL, 0);
+    Check(h != 0, "abort: the silent server's stream opened");
+    if (!h)
+        return;
+    WaitForSingleObject(srv, 5000);
+    CloseHandle(srv);
+    HANDLE th = CreateThread(NULL, 0, AbortSoon, h, 0, NULL);
+    DWORD t0 = GetTickCount();
+    int n = HttpStreamRead(h, buf, sizeof(buf));
+    DWORD took = GetTickCount() - t0;
+    WaitForSingleObject(th, 5000);
+    CloseHandle(th);
+    Check(n <= 0, "abort: the waiting read has nothing");
+    Check(took >= 250 && took < 1000, "abort: the waiting read returns at once");
+    Check(!SaysClosed(s[1], 200), "abort: the socket is not shut down under the read");
+    HttpStreamClose(h);
+    Check(SaysClosed(s[1], 1000), "abort: closed by its reader");
+    closesocket(s[1]);
+    closesocket(s[0]);
+}
+
 int main()
 {
     WSADATA wsa;
     WSAStartup(MAKEWORD(2, 2), &wsa);
     static const HttpSetup setup = { "VestaCore-test/1.0", "*/*", 1024 * 1024, Quiet };
     HttpInit(&setup);
+    TestAbortWaiting();
     TestPlainAndTls();
     TestHeaders();
     TestThreads();
