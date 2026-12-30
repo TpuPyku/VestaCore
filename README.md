@@ -85,6 +85,8 @@ API — `vaspect.h`: `PxAspScale`, `PxAspX`, `PxAspUnX`, `PxAspFitW`, `PxAspMix`
 API — `vhttp.h`: `HttpInit(&HttpSetup)`, `HttpGet`, `HttpSetGpsDate`, `HttpCloseAll`, `HttpStreamOpen/Read/Length/Abort/Close` (`HttpStreamLength`: Content-Length, -1 none - a whole file read as a stream tells a cut download), `NetOpen/Read/Write/Abort/Close`.
 Проверка — `test_vhttp.bat` (ПК, нужен интернет: настоящие серверы).
 
+Сокеты — через `vsock.h` (`VSockConnect/Recv/Send/Select/Host`): сбой внутри `wspm.dll` ГУ становится неудачным вызовом (`WSAECONNABORTED`), программа не закрывается. Свои сокеты программ — тоже через него. Проверка — `test_vsock.bat`.
+
 ### `vder` — чтение DER сертификата
 - Только заголовок, без зависимостей: следующий элемент DER (`VDerNext`, `VDerInto`), есть ли IP-адрес в
   subjectAltName сертификата (`VDerSanHasIp`).

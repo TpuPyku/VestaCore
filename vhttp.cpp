@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "vhttp.h"
+#include "vsock.h"
 
 extern "C" {
 #include "bearssl.h"
@@ -164,7 +165,7 @@ static bool WaitSocket(SOCKET s, bool write, int sec)
     timeval tv;
     tv.tv_sec = sec;
     tv.tv_usec = 0;
-    int r = write ? select(0, NULL, &set, &err, &tv) : select(0, &set, NULL, &err, &tv);
+    int r = write ? VSockSelect(NULL, &set, &err, &tv) : VSockSelect(&set, NULL, &err, &tv);
     return r > 0 && FD_ISSET(s, &set);
 }
 
@@ -183,7 +184,7 @@ static int NetWait(const NetStream* n, bool write, int ms)   // 1 ready, 0 nothi
         FD_SET(n->s, &set);
         FD_SET(n->s, &err);
         timeval tv = { 0, step * 1000 };
-        int r = write ? select(0, NULL, &set, &err, &tv) : select(0, &set, NULL, &err, &tv);
+        int r = write ? VSockSelect(NULL, &set, &err, &tv) : VSockSelect(&set, NULL, &err, &tv);
         if (r)
             return r > 0 && FD_ISSET(n->s, &set) && !n->aborted ? 1 : -1;
         if (left <= step)
@@ -196,7 +197,7 @@ static int SockRead(void* ctx, unsigned char* buf, size_t len)
     const NetStream* n = (const NetStream*)ctx;
     if (NetWait(n, false, kReadTimeoutSec * 1000) <= 0)
         return -1;
-    int k = recv(n->s, (char*)buf, (int)len, 0);
+    int k = VSockRecv(n->s, (char*)buf, (int)len);
     return k > 0 ? k : -1;
 }
 
@@ -205,7 +206,7 @@ static int SockWrite(void* ctx, const unsigned char* buf, size_t len)
     const NetStream* n = (const NetStream*)ctx;
     if (NetWait(n, true, kReadTimeoutSec * 1000) <= 0)
         return -1;
-    int k = send(n->s, (const char*)buf, (int)len, 0);
+    int k = VSockSend(n->s, (const char*)buf, (int)len);
     return k > 0 ? k : -1;
 }
 
@@ -230,7 +231,7 @@ static int Resolve(const char* host, unsigned long* addr)
         *addr = e->addr;
         return NET_OK;
     }
-    hostent* he = gethostbyname(host);
+    hostent* he = VSockHost(host);
     if (!he) {
         if (e) {
             Log("http: gethostbyname(%s) failed (%d), using the last address", host, WSAGetLastError());
@@ -281,7 +282,7 @@ static int Connect(const char* host, int port, SOCKET* out)
     sa.sin_addr.s_addr = addr;
     u_long nb = 1;
     ioctlsocket(s, FIONBIO, &nb);
-    if ((connect(s, (sockaddr*)&sa, sizeof(sa)) != 0 && WSAGetLastError() != WSAEWOULDBLOCK) ||
+    if ((VSockConnect(s, (sockaddr*)&sa, sizeof(sa)) != 0 && WSAGetLastError() != WSAEWOULDBLOCK) ||
         !WaitSocket(s, true, kConnectTimeoutSec)) {
         int e = WSAGetLastError(), so = 0, sl = sizeof(so);   // (the socket's own: 10061 refused, 10060 timed out)
         if (getsockopt(s, SOL_SOCKET, SO_ERROR, (char*)&so, &sl) == 0 && so)
